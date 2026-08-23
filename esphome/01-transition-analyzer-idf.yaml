@@ -1,0 +1,112 @@
+# Discovery tool 1/3 — transition analyzer, ESP-IDF variant.
+#
+# *** UNTESTED ***
+# Port of 01-transition-analyzer.yaml for targets that ESPHome only supports
+# under the esp-idf framework (ESP32-C6; also usable on S2/S3). The Arduino
+# calls (pinMode/digitalRead) are replaced by IDF gpio calls; millis()/
+# micros()/delay() come from ESPHome's framework-portable HAL and stay as-is.
+# Schema-validated only — never compiled to hardware by me. If you run it,
+# please report the result (success or failure) in an issue.
+#
+# Same workflow as the Arduino variant:
+#   1. "Capture signal" -> arms, waits for a first transition (20 s timeout)
+#   2. press a remote button
+#   3. "Show capture"   -> durations in the logs
+#
+# Default probe pin: GPIO2 (safe on C6 — avoid 4/5/8/9/15 strapping pins,
+# 12/13 USB-JTAG, 24-30 flash). The C6 is NOT 5 V tolerant either: keep the
+# 10 kOhm series resistor.
+
+substitutions:
+  name: transition-analyzer
+  friendly_name: Transition Analyzer
+  probe_pin: "2"
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+
+esp32:
+  board: esp32-c6-devkitc-1
+  framework:
+    type: esp-idf
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+logger:
+  level: INFO
+
+globals:
+  - id: durations
+    type: uint32_t[400]
+  - id: levels
+    type: uint8_t[400]
+  - id: count
+    type: int
+    initial_value: '0'
+
+button:
+  - platform: template
+    name: "Capture signal"
+    on_press:
+      - lambda: |-
+          ESP_LOGI("cap", "=== ARMED - PRESS A REMOTE BUTTON ===");
+          gpio_reset_pin((gpio_num_t) ${probe_pin});
+          gpio_set_direction((gpio_num_t) ${probe_pin}, GPIO_MODE_INPUT);
+          id(count) = 0;
+          // Wait for the first transition (20 s timeout)
+          uint8_t state = gpio_get_level((gpio_num_t) ${probe_pin});
+          uint32_t t0 = millis();
+          while (gpio_get_level((gpio_num_t) ${probe_pin}) == state) {
+            if (millis() - t0 > 20000) {
+              ESP_LOGI("cap", "No signal detected");
+              return;
+            }
+          }
+          // Record transitions for 300 ms
+          uint32_t t_prev = micros();
+          state = gpio_get_level((gpio_num_t) ${probe_pin});
+          uint32_t t_end = millis() + 300;
+          while (id(count) < 400 && millis() < t_end) {
+            uint8_t now = gpio_get_level((gpio_num_t) ${probe_pin});
+            if (now != state) {
+              uint32_t t = micros();
+              id(durations)[id(count)] = t - t_prev;
+              id(levels)[id(count)]    = state;
+              id(count)++;
+              t_prev = t;
+              state = now;
+            }
+          }
+          ESP_LOGI("cap", "Captured %d transitions", id(count));
+
+  - platform: template
+    name: "Show capture"
+    on_press:
+      - lambda: |-
+          ESP_LOGI("cap", "--- DURATIONS IN MICROSECONDS ---");
+          char line[200];
+          for (int i = 0; i < id(count); i += 10) {
+            int p = 0;
+            p += sprintf(line + p, "[%03d] ", i);
+            for (int j = i; j < i + 10 && j < id(count); j++) {
+              p += sprintf(line + p, "%c%-6u ", id(levels)[j] ? 'H' : 'L', id(durations)[j]);
+            }
+            ESP_LOGI("cap", "%s", line);
+            delay(30);
+          }
+          ESP_LOGI("cap", "--- END (%d transitions) ---", id(count));
+
+  - platform: restart
+    name: "Restart"
+    entity_category: config
