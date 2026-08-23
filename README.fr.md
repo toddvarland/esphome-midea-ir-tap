@@ -101,7 +101,7 @@ après-midi. La boîte à outils, dans l'ordre d'utilisation :
 | [esphome/03-decoder-template.yaml](esphome/03-decoder-template.yaml) | Décodeur paramétrable — vos timings en substitutions |
 | [esphome/04-protocol-lab.yaml](esphome/04-protocol-lab.yaml) | Émettre des trames arbitraires depuis HA et les entendre décodées en retour — validation et sondage du protocole |
 | [tools/analyze_captures.py](tools/analyze_captures.py) | Captures collées → clusters de durées, hypothèse d'encodage, seuil de bit, deux ordres de bits, batterie de checksums |
-| [tools/decode_frame.py](tools/decode_frame.py) | Décoder/encoder/vérifier les trames de ce protocole (`--selftest` = corpus de 34 trames) |
+| [tools/decode_frame.py](tools/decode_frame.py) | Décoder/encoder/vérifier les trames de ce protocole (`--selftest` = corpus de 44 trames) |
 
 ## Carte du dépôt
 

@@ -71,7 +71,8 @@ sensor:
     entity_category: diagnostic
 
   # Temperature reported by the remote's Follow Me frames (A4 prefix).
-  # Byte 4 as direct °C is a HYPOTHESIS — see protocol.md, open question B.
+  # The wire value runs one above the remote's displayed integer; the decoder
+  # publishes the display-equivalent (byte 4 − 1). See protocol.md, Follow Me.
   - platform: template
     name: "Remote temperature"
     id: remote_temp
@@ -187,11 +188,14 @@ remote_receiver:
           }
 
           // --- Follow Me (prefix A4) ---
-          // Byte 4 as direct °C is a hypothesis (open question B).
+          // b3 = status (FF activation, 7F periodic, 3F deactivation); b4 =
+          // remote temperature, one above the displayed integer (validated
+          // against paired readings — protocol.md). Publish display-equivalent.
           if (o[0] == 0xA4) {
             id(last_cmd).publish_state("Follow Me");
-            id(remote_temp).publish_state(o[4]);
-            ESP_LOGI("mid", "  -> Follow Me, byte4 = %d (0x%02X)", o[4], o[4]);
+            id(remote_temp).publish_state(o[4] - 1);
+            ESP_LOGI("mid", "  -> Follow Me: status=0x%02X, temp=%d (wire %d)",
+                     o[3], o[4] - 1, o[4]);
             return;
           }
 

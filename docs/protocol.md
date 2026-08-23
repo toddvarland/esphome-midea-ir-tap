@@ -36,7 +36,7 @@ Six bytes. The first byte selects the frame type, the last is a checksum.
 |---|---|---|
 | `0xA1` | Full state | `A1 [b1] [b2] FF FF [checksum]` |
 | `0xA2` | Toggle command | `A2 [cmd] FF FF FF [checksum]` |
-| `0xA4` | Follow Me | `A4 A0 44 FF [temp?] [checksum]` |
+| `0xA4` | Follow Me | `A4 [b1] [b2] [status] [temp] [checksum]` |
 
 ## State frames — prefix `0xA1`
 
@@ -115,14 +115,46 @@ state.
 ## Follow Me — prefix `0xA4`
 
 ```
-A4.A0.44.FF.[temp?].[checksum]
+A4 [b1] [b2] [status] [temp] [checksum]
 ```
 
-One real capture: `A4.A0.44.FF.1D.BF` — byte 4 is `0x1D` = 29, and 29 °C is a plausible
-room temperature for that moment. **Hypothesis: byte 4 is the temperature measured by
-the remote, in °C, direct.** Not yet validated — no second data point. **Open question
-B** ([#2](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/2)). If confirmed, this is the door to feeding the unit an external room sensor instead
-of its own drifting intake probe.
+Decoded on 2026-08-23 with two fridge runs: chill the remote, let it warm up in front
+of the unit, and pair every received frame with the value shown on the remote's display
+at that instant.
+
+- **Bytes 1–2 are the regular state fields** (same layout as `A1`): the remote ships
+  its whole current state with every Follow Me frame.
+- **Byte 3 is a Follow Me status byte**, not a constant:
+
+  | Value | Meaning |
+  |---|---|
+  | `0xFF` | Follow Me activated (button press) |
+  | `0x7F` | Periodic automatic re-send (Follow Me active) |
+  | `0x3F` | Follow Me deactivated (button press) |
+
+- **Byte 4 is the remote's measured temperature in °C, running one above the integer
+  the remote displays.** Five tightly synchronized pairs between 10 and 19 °C, plus two
+  looser early readings, all read `displayed + 1` (a rounding coincidence surviving all
+  seven is ≈ 1 %). Display-equivalent value: `temp = b4 − 1`.
+- **Automatic re-sends every ~197 s** (3 min 17 s, stable to the second) while Follow
+  Me is active. It is line-of-sight IR: badly aimed, re-sends simply miss the unit.
+
+The warm-up session, all checksums valid:
+
+| Time | Frame | Status | b4 (wire) | Remote display |
+|---|---|---|---|---|
+| 15:34:54 | `A4.98.44.FF.18.91` | activation | 24 | — (room ≈ 23) |
+| 16:17:15 | `A4.98.44.3F.0B.2B` | deactivation | 11 | 10 |
+| 16:17:48 | `A4.98.44.FF.0B.8B` | activation | 11 | 10 |
+| 16:21:05 | `A4.98.44.7F.0E.4C` | periodic | 14 | 13 |
+| 16:24:22 | `A4.98.44.7F.11.58` | periodic | 17 | 16 |
+| 16:27:39 | `A4.98.44.7F.13.5B` | periodic | 19 | 18 |
+| 16:30:56 | `A4.98.44.7F.14.5E` | periodic | 20 | 19 |
+
+What remains open in [#2](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/2): how the unit *consumes* the value — does it
+regulate on `b4` raw, `b4 − 1`, something else. That needs transmitting chosen values
+and watching the unit react, and it is the door to feeding the unit an external room
+sensor instead of its own drifting intake probe.
 
 ## Checksum
 
@@ -171,7 +203,7 @@ Good news for transmitting: this is the standard Midea checksum.
 | `A1.81.40.FF.FF.5F` | On · dry · 17 °C (likely the real 17 °C capture) |
 | `A1.A0.46.FF.FF.68` | On · cool · 23 °C |
 | `A1.20.46.FF.FF.E8` | **Off** — bit 7 cleared, rest of state kept |
-| `A4.A0.44.FF.1D.BF` | Follow Me, byte 4 = 29 (°C?) |
+| `A4.A0.44.FF.1D.BF` | Follow Me activation · wire temp 29 (remote showed 28) |
 
 ### Frames mined from the live decoder's history (2026-08-13 → 08-23)
 
@@ -218,7 +250,7 @@ Tracked as GitHub issues — updated as tests land.
 | # | Question | Status |
 |---|---|---|
 | A | Byte 2 high nibble (`4`, `5` in fan-only): sleep? timer? scale flag? | **Open** (max setpoint resolved: 17–30 °C) — [#1](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/1) |
-| B | Follow Me byte 4 = remote temperature in °C? | **Open** (single data point) — [#2](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/2) |
+| B | Follow Me temperature encoding | **Encoding resolved** (b4 = displayed + 1 · status byte · ~197 s cadence); transmit-side validation remains — [#2](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/2) |
 | C | Display-board timings vs standard Midea; why the stock decoder fails RX | **Half-solved** (loopback + both-dialects proven; polarity hypothesis) — [#3](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/3) |
 | D | Fan bits `0` vs `4` | **Resolved**: `0` = mode-locked auto (table above) |
 | D′ | Does the unit accept a dry-mode frame with nonzero fan bits? | Open, minor — will be tested alongside C |

@@ -10,7 +10,7 @@ Frame layout (MSB-first bytes, as captured on the wire):
 
     prefix 0xA1  full-state frame     b1 = power/fan/mode, b2 = setpoint
     prefix 0xA2  toggle command       b1 = command id, rest 0xFF
-    prefix 0xA4  Follow Me            b4 = remote temperature (hypothesis)
+    prefix 0xA4  Follow Me           b1/b2 = state, b3 = status, b4 = temp
 
 Checksum: two's-complement sum computed over the bit-reversed bytes:
 
@@ -55,6 +55,9 @@ A2_COMMANDS = {
 
 FAN_ONLY_DUMMY_B2 = 0x5E  # byte 2 carries no setpoint in fan-only mode
 
+# Follow Me (A4) byte 3 — status of the Follow Me function.
+FM_STATUS = {0xFF: "activation press", 0x7F: "periodic re-send", 0x3F: "deactivation press"}
+
 
 def bit_reverse(b: int) -> int:
     """Reverse the bit order of one byte (0b10000101 -> 0b10100001)."""
@@ -96,9 +99,15 @@ def decode(frame) -> dict:
         return out
 
     if frame[0] == 0xA4:
+        b1 = frame[1]
         out["type"] = "follow me"
-        out["remote_temp_c"] = frame[4]
-        out["note"] = "byte 4 as direct Celsius is a hypothesis (open question B)"
+        out["power"] = bool(b1 & 0x80)
+        out["mode"] = MODES.get(b1 & 0x07, f"unknown ({b1 & 0x07})")
+        out["fan"] = FANS.get((b1 >> 3) & 0x07, f"unknown ({(b1 >> 3) & 0x07})")
+        out["setpoint_c"] = 17 + (frame[2] & 0x0F)
+        out["fm_status"] = FM_STATUS.get(frame[3], f"unknown (0x{frame[3]:02X})")
+        out["remote_temp_wire"] = frame[4]
+        out["remote_temp_displayed"] = frame[4] - 1  # wire runs displayed + 1
         return out
 
     if frame[0] != 0xA1:
@@ -173,7 +182,7 @@ BRIEF_FRAMES = [
     ("A2.08.FF.FF.FF.75", {"command": "display LED"}),
     ("A2.09.FF.FF.FF.74", {"command": "turbo"}),
     ("A2.12.FF.FF.FF.6E", {"command": "quiet / FP"}),
-    ("A4.A0.44.FF.1D.BF", {"remote_temp_c": 29}),
+    ("A4.A0.44.FF.1D.BF", {"remote_temp_wire": 29, "fm_status": "activation press"}),
 ]
 
 # Frames mined from the live decoder's Home Assistant history (2026-08-13..23).
@@ -199,6 +208,23 @@ HISTORY_FRAMES = [
 ]
 
 
+# Follow Me warm-up session, 2026-08-23: remote chilled in the fridge, frames
+# paired with the remote's displayed value while warming up in front of the unit.
+# Byte 4 ran displayed+1 on every synchronized pair; byte 3 = FM status.
+FOLLOWME_FRAMES = [
+    ("A4.98.44.FF.18.91", {"remote_temp_wire": 24, "fm_status": "activation press"}),
+    ("A4.98.44.3F.0D.2F", {"remote_temp_wire": 13, "fm_status": "deactivation press"}),
+    ("A4.98.44.FF.0D.8F", {"remote_temp_wire": 13, "fm_status": "activation press"}),
+    ("A4.98.44.7F.14.5E", {"remote_temp_wire": 20, "remote_temp_displayed": 19, "fm_status": "periodic re-send"}),
+    ("A4.98.44.7F.15.5F", {"remote_temp_wire": 21, "fm_status": "periodic re-send"}),
+    ("A4.98.44.3F.0B.2B", {"remote_temp_wire": 11, "remote_temp_displayed": 10, "fm_status": "deactivation press"}),
+    ("A4.98.44.FF.0B.8B", {"remote_temp_wire": 11, "remote_temp_displayed": 10, "fm_status": "activation press"}),
+    ("A4.98.44.7F.0E.4C", {"remote_temp_wire": 14, "remote_temp_displayed": 13, "fm_status": "periodic re-send"}),
+    ("A4.98.44.7F.11.58", {"remote_temp_wire": 17, "remote_temp_displayed": 16, "fm_status": "periodic re-send"}),
+    ("A4.98.44.7F.13.5B", {"remote_temp_wire": 19, "remote_temp_displayed": 18, "fm_status": "periodic re-send"}),
+]
+
+
 def selftest() -> int:
     failures = 0
 
@@ -208,7 +234,7 @@ def selftest() -> int:
             failures += 1
             print(f"FAIL  {label}")
 
-    for text, expected in BRIEF_FRAMES + HISTORY_FRAMES:
+    for text, expected in BRIEF_FRAMES + HISTORY_FRAMES + FOLLOWME_FRAMES:
         frame = parse_frame(text)
         check(verify(frame), f"checksum {text}")
         got = decode(frame)
@@ -227,7 +253,7 @@ def selftest() -> int:
     check(encode(True, "cool", "high", 22) == parse_frame("A1.98.45.FF.FF.43"),
           "encode cool/high/22")
 
-    total = len(BRIEF_FRAMES) + len(HISTORY_FRAMES)
+    total = len(BRIEF_FRAMES) + len(HISTORY_FRAMES) + len(FOLLOWME_FRAMES)
     if failures:
         print(f"selftest: {failures} failure(s) over {total} frames")
         return 1

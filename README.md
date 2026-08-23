@@ -98,7 +98,7 @@ toolkit, in the order you'll use it:
 | [esphome/03-decoder-template.yaml](esphome/03-decoder-template.yaml) | Parameterized decoder — plug in your own timings |
 | [esphome/04-protocol-lab.yaml](esphome/04-protocol-lab.yaml) | Transmit arbitrary frames from HA and hear them decoded back — protocol validation and probing |
 | [tools/analyze_captures.py](tools/analyze_captures.py) | Paste captures → duration clusters, encoding hypothesis, bit threshold, both bit orders, checksum battery |
-| [tools/decode_frame.py](tools/decode_frame.py) | Decode/encode/verify frames of this protocol (`--selftest` runs the 34-frame corpus) |
+| [tools/decode_frame.py](tools/decode_frame.py) | Decode/encode/verify frames of this protocol (`--selftest` runs the 44-frame corpus) |
 
 ## Repository map
 
@@ -119,7 +119,7 @@ tracked as issues, contributions welcome:
 | Question | Status |
 |---|---|
 | Byte 2 high nibble | [Open — #1](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/1) (max setpoint resolved: 17–30 °C) |
-| Follow Me temperature encoding | [Open — #2](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/2) — best remaining feature if solved |
+| Follow Me temperature encoding | [Encoding resolved — #2](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/2) — transmit-side validation remains |
 | Display-board timings vs standard Midea | [Half-solved — #3](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/3) |
 
 Details in [docs/protocol.md](docs/protocol.md#open-questions).
