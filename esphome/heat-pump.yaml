@@ -1,0 +1,318 @@
+# Production config — local control of a Midea-OEM wall unit via the CN301 IR tap.
+#
+# Tested on: Lennox MWMB012S4 (Midea OEM), ESP32 DevKit v1, ESPHome 2026.6.2.
+# Wiring (resistors matter — read before powering): ../docs/wiring.md
+# Protocol reference: ../docs/protocol.md
+#
+# Adapt the substitutions below, copy secrets.yaml.example to secrets.yaml,
+# then flash. Everything else is the configuration as tested on my unit.
+
+substitutions:
+  name: heat-pump
+  friendly_name: Heat Pump
+  # Any Home Assistant entity that reports the room temperature.
+  # Used only for display in the climate card (current_temperature).
+  room_temp_entity: sensor.living_room_temperature
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+
+esp32:
+  board: esp32dev
+  framework:
+    type: arduino
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  # Modem power save adds latency; keep the device responsive.
+  power_save_mode: NONE
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+logger:
+  # No serial logging: not needed in place, and it keeps UART hardware free.
+  baud_rate: 0
+  level: DEBUG
+
+# --- Transmit path ---------------------------------------------------------
+# The line idles HIGH and is already demodulated (no 38 kHz carrier), hence
+# carrier_duty_percent: 100%. inverted + open_drain: the ESP32 only ever pulls
+# the line low, so it can never fight the display board driving it high.
+remote_transmitter:
+  id: tx_ir
+  pin:
+    number: GPIO17
+    inverted: true
+    mode:
+      output: true
+      open_drain: true
+  carrier_duty_percent: 100%
+
+sensor:
+  # Room temperature imported from HA — purely informative, shown on the card.
+  - platform: homeassistant
+    id: room_temp
+    name: "Room temperature"
+    entity_id: ${room_temp_entity}
+    # If your source is a climate/thermostat entity instead of a sensor,
+    # point entity_id at it and uncomment:
+    # attribute: current_temperature
+    unit_of_measurement: "°C"
+    device_class: temperature
+    accuracy_decimals: 1
+    entity_category: diagnostic
+
+  # Temperature reported by the remote's Follow Me frames (A4 prefix).
+  # Byte 4 as direct °C is a HYPOTHESIS — see protocol.md, open question B.
+  - platform: template
+    name: "Remote temperature"
+    id: remote_temp
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 0
+    icon: "mdi:remote"
+    entity_category: diagnostic
+
+  - platform: wifi_signal
+    name: "WiFi signal"
+    update_interval: 60s
+    entity_category: diagnostic
+
+# --- Climate entity --------------------------------------------------------
+# midea_ir handles transmission: its frame layout and checksum are exactly the
+# protocol on this wire (pass 5 bytes, checksum is computed for you).
+# Reception is the custom lambda below — the built-in midea receiver decoder
+# does not lock onto the display board's signal (protocol.md, open question C).
+climate:
+  - platform: midea_ir
+    id: hp
+    name: None            # entity takes the device's friendly name
+    transmitter_id: tx_ir
+    sensor: room_temp
+    use_fahrenheit: false
+
+text_sensor:
+  - platform: template
+    name: "Last command"
+    id: last_cmd
+    icon: "mdi:gesture-tap-button"
+    entity_category: diagnostic
+
+  # Every decoded frame, as hex. HA keeps its history: a free capture log
+  # (that trick resolved half of open question C — see docs/methodology.md).
+  - platform: template
+    name: "Last frame"
+    id: frame_hex
+    icon: "mdi:code-braces"
+    entity_category: diagnostic
+
+binary_sensor:
+  - platform: status
+    name: "Status"
+    entity_category: diagnostic
+
+# --- Receive path + decoder ------------------------------------------------
+remote_receiver:
+  id: rx_ir
+  pin:
+    number: GPIO16
+    mode:
+      input: true         # no pull-up: the 10 kΩ series resistor is external
+  dump: []                # built-in decoders off — they flood the logs with
+                          # phantom LG/Samsung/beo4/drayton matches
+  tolerance: 45%
+  filter: 150us
+  idle: 20ms
+  buffer_size: 16kb
+  on_raw:
+    then:
+      - lambda: |-
+          const auto &d = x;
+          int n = d.size();
+          if (n < 40) return;
+
+          // Header: ~4500 µs space then ~4400 µs mark (see docs/protocol.md)
+          int start = -1;
+          for (int i = 0; i + 1 < n; i++) {
+            if (d[i] < -3800 && d[i] > -5400 && d[i+1] > 3800 && d[i+1] < 5400) {
+              start = i + 2;
+              break;
+            }
+          }
+          if (start < 0) return;
+
+          // 48 bits, MSB first. The MARK length carries the bit — the
+          // inverse of the usual IR convention.
+          uint8_t o[8] = {0};
+          int nb = 0;
+          for (int i = start; i + 1 < n && nb < 48; i += 2) {
+            if (d[i] >= 0) break;
+            int32_t mark = d[i+1];
+            if (mark < 100) break;
+            uint8_t bit = (mark > 1000) ? 1 : 0;
+            o[nb / 8] |= (bit << (7 - (nb % 8)));
+            nb++;
+          }
+          if (nb < 48) return;
+
+          char buf[40];
+          snprintf(buf, sizeof(buf), "%02X.%02X.%02X.%02X.%02X.%02X",
+                   o[0], o[1], o[2], o[3], o[4], o[5]);
+          id(frame_hex).publish_state(buf);
+          ESP_LOGI("mid", "FRAME: %s", buf);
+
+          // --- Toggle commands (prefix A2) ---
+          if (o[0] == 0xA2) {
+            const char *cmd;
+            switch (o[1]) {
+              case 0x01: cmd = "Louver direction"; break;
+              case 0x02: cmd = "Swing"; break;
+              case 0x08: cmd = "Display LED"; break;
+              case 0x09: cmd = "Turbo"; break;
+              case 0x12: cmd = "Quiet / FP"; break;
+              default:   cmd = "Unknown toggle"; break;
+            }
+            id(last_cmd).publish_state(cmd);
+            ESP_LOGI("mid", "  -> %s", cmd);
+            return;
+          }
+
+          // --- Follow Me (prefix A4) ---
+          // Byte 4 as direct °C is a hypothesis (open question B).
+          if (o[0] == 0xA4) {
+            id(last_cmd).publish_state("Follow Me");
+            id(remote_temp).publish_state(o[4]);
+            ESP_LOGI("mid", "  -> Follow Me, byte4 = %d (0x%02X)", o[4], o[4]);
+            return;
+          }
+
+          // --- Full state frame (prefix A1) ---
+          if (o[0] != 0xA1) {
+            ESP_LOGI("mid", "  -> unknown prefix 0x%02X", o[0]);
+            return;
+          }
+
+          auto *c = id(hp);
+          bool power = (o[1] & 0x80) != 0;
+
+          if (!power) {
+            c->mode = esphome::climate::CLIMATE_MODE_OFF;
+            id(last_cmd).publish_state("Power off");
+            ESP_LOGI("mid", "  -> OFF");
+          } else {
+            id(last_cmd).publish_state("Power on");
+
+            // Wire value 2 is Midea "auto"; ESPHome's climate (and midea_ir)
+            // represent it as HEAT_COOL.
+            uint8_t m = o[1] & 0x07;
+            switch (m) {
+              case 0x0: c->mode = esphome::climate::CLIMATE_MODE_COOL; break;
+              case 0x1: c->mode = esphome::climate::CLIMATE_MODE_DRY; break;
+              case 0x2: c->mode = esphome::climate::CLIMATE_MODE_HEAT_COOL; break;
+              case 0x3: c->mode = esphome::climate::CLIMATE_MODE_HEAT; break;
+              case 0x4: c->mode = esphome::climate::CLIMATE_MODE_FAN_ONLY; break;
+              default:  c->mode = esphome::climate::CLIMATE_MODE_AUTO; break;
+            }
+
+            // Fan: bits 3-5.
+            //   0x0 = not applicable — dry/auto lock the fan (protocol.md)
+            //   0x4 = auto explicitly chosen by the user
+            uint8_t f = (o[1] >> 3) & 0x07;
+            switch (f) {
+              case 0x0: c->fan_mode = esphome::climate::CLIMATE_FAN_AUTO; break;
+              case 0x1: c->fan_mode = esphome::climate::CLIMATE_FAN_LOW; break;
+              case 0x2: c->fan_mode = esphome::climate::CLIMATE_FAN_MEDIUM; break;
+              case 0x3: c->fan_mode = esphome::climate::CLIMATE_FAN_HIGH; break;
+              case 0x4: c->fan_mode = esphome::climate::CLIMATE_FAN_AUTO; break;
+              default:  c->fan_mode = esphome::climate::CLIMATE_FAN_AUTO; break;
+            }
+
+            // Setpoint: byte 2 is a dummy in fan-only mode
+            if (m != 0x4) {
+              c->target_temperature = 17 + (o[2] & 0x0F);
+            }
+
+            ESP_LOGI("mid", "  -> mode=%d fan=0x%X temp=%.0f  (b2 high nibble = 0x%X)",
+                     (int)c->mode, f, c->target_temperature, (o[2] >> 4) & 0x0F);
+          }
+          c->publish_state();
+
+# --- Buttons ---------------------------------------------------------------
+button:
+  # 17-30 °C: the range observed on my unit so far. The wire format could
+  # carry up to 32 — unverified (protocol.md, open question A).
+  - platform: template
+    name: "Setpoint +"
+    icon: "mdi:thermometer-plus"
+    on_press:
+      - climate.control:
+          id: hp
+          target_temperature: !lambda |-
+            float t = id(hp).target_temperature + 1.0f;
+            if (t > 30.0f) t = 30.0f;
+            return t;
+
+  - platform: template
+    name: "Setpoint -"
+    icon: "mdi:thermometer-minus"
+    on_press:
+      - climate.control:
+          id: hp
+          target_temperature: !lambda |-
+            float t = id(hp).target_temperature - 1.0f;
+            if (t < 17.0f) t = 17.0f;
+            return t;
+
+  # A2-prefix toggles: transmit_midea appends the checksum (5 bytes only).
+  - platform: template
+    name: "Swing"
+    icon: "mdi:arrow-oscillating"
+    on_press:
+      - remote_transmitter.transmit_midea:
+          transmitter_id: tx_ir
+          code: [0xA2, 0x02, 0xFF, 0xFF, 0xFF]
+
+  - platform: template
+    name: "Turbo"
+    icon: "mdi:rocket-launch"
+    on_press:
+      - remote_transmitter.transmit_midea:
+          transmitter_id: tx_ir
+          code: [0xA2, 0x09, 0xFF, 0xFF, 0xFF]
+
+  - platform: template
+    name: "Display LED"
+    icon: "mdi:lightbulb"
+    on_press:
+      - remote_transmitter.transmit_midea:
+          transmitter_id: tx_ir
+          code: [0xA2, 0x08, 0xFF, 0xFF, 0xFF]
+
+  - platform: template
+    name: "Louver direction"
+    icon: "mdi:angle-acute"
+    on_press:
+      - remote_transmitter.transmit_midea:
+          transmitter_id: tx_ir
+          code: [0xA2, 0x01, 0xFF, 0xFF, 0xFF]
+
+  - platform: template
+    name: "Quiet"
+    icon: "mdi:volume-off"
+    on_press:
+      - remote_transmitter.transmit_midea:
+          transmitter_id: tx_ir
+          code: [0xA2, 0x12, 0xFF, 0xFF, 0xFF]
+
+  - platform: restart
+    name: "Restart"
+    entity_category: config
