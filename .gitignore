@@ -1,0 +1,9 @@
+# ESPHome
+esphome/secrets.yaml
+.esphome/
+
+# Build artifacts
+*.bin
+
+# OS noise
+.DS_Store

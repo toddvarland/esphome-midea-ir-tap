@@ -1,0 +1,69 @@
+name: Report your unit
+description: Tried this on your own unit? Report success or failure — both are useful.
+title: "[Unit report] "
+labels: ["unit-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Negative results are as valuable as successes — they map
+        where the technique applies. Photos of boards and connectors help a lot.
+  - type: input
+    id: brand_model
+    attributes:
+      label: Brand and model
+      description: Indoor and outdoor unit models, as printed on the labels.
+      placeholder: "e.g. Lennox MWMB012S4 / MPB012S4S"
+    validations:
+      required: true
+  - type: dropdown
+    id: unit_type
+    attributes:
+      label: Unit type
+      options:
+        - "Wall-mounted"
+        - "Ducted / air handler"
+        - "Cassette"
+        - "Console / floor"
+        - "Other"
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - "CN301-style IR tap works"
+        - "XYE / CN403 bus works"
+        - "USB dongle port works"
+        - "Nothing worked yet"
+        - "Still investigating"
+    validations:
+      required: true
+  - type: textarea
+    id: boards
+    attributes:
+      label: Board silkscreens and dates
+      description: Markings on each PCB (photos welcome).
+      placeholder: "e.g. CE-KFR266/DR-AB.D.01.XP1-1, dated 2014-08-22"
+  - type: textarea
+    id: connectors
+    attributes:
+      label: Connectors found
+      description: Labels, pin counts, per-pin silkscreen if printed.
+      placeholder: "e.g. CN301: 5V | REC | XT | 5V | GND (5-pin, 2.0 mm pitch)"
+  - type: textarea
+    id: measurements
+    attributes:
+      label: Multimeter readings
+      description: Idle DC voltage of each candidate line vs ground, unit powered.
+      placeholder: "e.g. REC: 5.0 V idle, dips on remote press"
+  - type: textarea
+    id: frames
+    attributes:
+      label: Captured frames or raw timings
+      description: Output of the discovery tools, if you got that far.
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
