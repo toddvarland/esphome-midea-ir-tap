@@ -80,10 +80,10 @@ Verified linear from 17 to 27 °C against real captures. Two open edges:
 - **High nibble**: `4` in every frame seen so far — cool, heat, dry, auto, even power-off
   frames. The one exception: fan-only mode sends `b2 = 0x5E` (high nibble `5`, low nibble
   a dummy — there is no setpoint in fan-only). What the nibble encodes is unknown.
-  **Open question A.**
+  **Open question A** ([#1](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/1)).
 - **Maximum setpoint**: the formula allows up to 32 °C (`0x4F`), but the highest value
   ever captured is 27 °C. Whether the remote (and the unit) stop at 30 or go beyond is
-  untested. **Open question A**, test A6.
+  untested. **Open question A** ([#1](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/1)), test A6.
 
 In fan-only mode the setpoint field is meaningless; a decoder must not sync a temperature
 from it.
@@ -119,7 +119,7 @@ A4.A0.44.FF.[temp?].[checksum]
 One real capture: `A4.A0.44.FF.1D.BF` — byte 4 is `0x1D` = 29, and 29 °C is a plausible
 room temperature for that moment. **Hypothesis: byte 4 is the temperature measured by
 the remote, in °C, direct.** Not yet validated — no second data point. **Open question
-B.** If confirmed, this is the door to feeding the unit an external room sensor instead
+B** ([#2](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/2)). If confirmed, this is the door to feeding the unit an external room sensor instead
 of its own drifting intake probe.
 
 ## Checksum
@@ -214,8 +214,8 @@ Tracked as GitHub issues — updated as tests land.
 
 | # | Question | Status |
 |---|---|---|
-| A | Byte 2 high nibble (`4`, `5` in fan-only): sleep? timer? scale flag? And the real max setpoint (30 or 32?) | **Open** — [issue tracker](../../issues) |
-| B | Follow Me byte 4 = remote temperature in °C? | **Open** (single data point) — [issue tracker](../../issues) |
-| C | Display-board timings vs standard Midea; why the stock decoder fails RX | **Half-solved** (loopback + both-dialects proven; polarity hypothesis) — [issue tracker](../../issues) |
+| A | Byte 2 high nibble (`4`, `5` in fan-only): sleep? timer? scale flag? And the real max setpoint (30 or 32?) | **Open** — [#1](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/1) |
+| B | Follow Me byte 4 = remote temperature in °C? | **Open** (single data point) — [#2](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/2) |
+| C | Display-board timings vs standard Midea; why the stock decoder fails RX | **Half-solved** (loopback + both-dialects proven; polarity hypothesis) — [#3](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/3) |
 | D | Fan bits `0` vs `4` | **Resolved**: `0` = mode-locked auto (table above) |
 | D′ | Does the unit accept a dry-mode frame with nonzero fan bits? | Open, minor — will be tested alongside C |

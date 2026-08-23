@@ -117,9 +117,9 @@ tracked as issues, contributions welcome:
 
 | Question | Status |
 |---|---|
-| Byte 2 high nibble; real max setpoint | [Open](../../issues) |
-| Follow Me temperature encoding | [Open](../../issues) — best remaining feature if solved |
-| Display-board timings vs standard Midea | [Half-solved](../../issues) |
+| Byte 2 high nibble; real max setpoint | [Open — #1](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/1) |
+| Follow Me temperature encoding | [Open — #2](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/2) — best remaining feature if solved |
+| Display-board timings vs standard Midea | [Half-solved — #3](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/3) |
 
 Details in [docs/protocol.md](docs/protocol.md#open-questions).
 
