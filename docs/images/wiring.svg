@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 640" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+  <!-- Baked light background so the diagram stays legible on GitHub dark mode -->
+  <rect x="0" y="0" width="920" height="640" rx="10" fill="#f8f9fa" stroke="#d0d7de"/>
+
+  <text x="460" y="34" text-anchor="middle" font-size="19" font-weight="600" fill="#1f2328">CN301 IR tap — probe in parallel, nothing is cut</text>
+
+  <!-- Control board (green) -->
+  <rect x="30" y="70" width="210" height="110" rx="8" fill="#dafbe1" stroke="#1a7f37" stroke-width="2"/>
+  <text x="135" y="100" text-anchor="middle" font-size="15" font-weight="600" fill="#116329">GREEN board</text>
+  <text x="135" y="120" text-anchor="middle" font-size="13" fill="#116329">control</text>
+  <text x="135" y="140" text-anchor="middle" font-size="11" fill="#116329">CE-KFR266/DR-AB…</text>
+
+  <!-- Display board (blue) -->
+  <rect x="680" y="70" width="210" height="110" rx="8" fill="#ddf4ff" stroke="#0969da" stroke-width="2"/>
+  <text x="785" y="100" text-anchor="middle" font-size="15" font-weight="600" fill="#0550ae">BLUE board</text>
+  <text x="785" y="120" text-anchor="middle" font-size="13" fill="#0550ae">display · IR receiver</text>
+  <text x="785" y="140" text-anchor="middle" font-size="11" fill="#0550ae">EU-KFR25G/…</text>
+  <text x="676" y="62" text-anchor="start" font-size="12" font-weight="600" fill="#0550ae">CN301</text>
+
+  <!-- Extension segment (behind wires) -->
+  <rect x="370" y="76" width="180" height="128" rx="8" fill="#eef2f6" stroke="#57606a" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="460" y="66" text-anchor="middle" font-size="12.5" font-weight="600" fill="#57606a">JST PH 2.0 · 5-pin extension</text>
+
+  <!-- Five wires between boards; CN301 pin order 1..5 top to bottom -->
+  <g stroke-width="2" fill="none">
+    <line x1="240" y1="92"  x2="680" y2="92"  stroke="#8c959f"/>
+    <line x1="240" y1="116" x2="680" y2="116" stroke="#cf222e" stroke-width="3"/>
+    <line x1="240" y1="140" x2="680" y2="140" stroke="#8c959f"/>
+    <line x1="240" y1="164" x2="680" y2="164" stroke="#8c959f"/>
+    <line x1="240" y1="188" x2="680" y2="188" stroke="#57606a" stroke-width="3"/>
+  </g>
+  <g font-size="11.5" fill="#57606a">
+    <text x="662" y="88">5V</text>
+    <text x="652" y="112" fill="#cf222e" font-weight="600">REC</text>
+    <text x="658" y="136">XT</text>
+    <text x="662" y="160">5V</text>
+    <text x="650" y="184">GND</text>
+  </g>
+
+  <!-- Taps -->
+  <circle cx="440" cy="116" r="5" fill="#cf222e"/>
+  <circle cx="520" cy="188" r="5" fill="#57606a"/>
+
+  <!-- REC drop to junction, then two resistor branches -->
+  <line x1="440" y1="116" x2="440" y2="268" stroke="#cf222e" stroke-width="3"/>
+  <circle cx="440" cy="268" r="5" fill="#cf222e"/>
+  <text x="424" y="262" text-anchor="end" font-size="12.5" fill="#cf222e" font-weight="600">both resistors leave from this same point</text>
+
+  <!-- Branch to GPIO16 through 10k -->
+  <polyline points="440,268 396,300 396,336" fill="none" stroke="#cf222e" stroke-width="2.5"/>
+  <rect x="372" y="336" width="48" height="22" rx="4" fill="#fff8c5" stroke="#9a6700" stroke-width="1.5"/>
+  <text x="396" y="351" text-anchor="middle" font-size="12" font-weight="600" fill="#7d4e00">10 kΩ</text>
+  <line x1="396" y1="358" x2="396" y2="470" stroke="#cf222e" stroke-width="2.5"/>
+  <text x="358" y="390" text-anchor="end" font-size="12" fill="#7d4e00">read side —</text>
+  <text x="358" y="406" text-anchor="end" font-size="12" fill="#7d4e00">never below 10 kΩ</text>
+  <text x="358" y="422" text-anchor="end" font-size="12" fill="#7d4e00">(1 kΩ kills the remote)</text>
+
+  <!-- Branch to GPIO17 through 220 -->
+  <polyline points="440,268 484,300 484,336" fill="none" stroke="#cf222e" stroke-width="2.5"/>
+  <rect x="460" y="336" width="48" height="22" rx="4" fill="#fff8c5" stroke="#9a6700" stroke-width="1.5"/>
+  <text x="484" y="351" text-anchor="middle" font-size="12" font-weight="600" fill="#7d4e00">220 Ω</text>
+  <line x1="484" y1="358" x2="484" y2="470" stroke="#cf222e" stroke-width="2.5"/>
+  <text x="522" y="390" font-size="12" fill="#7d4e00">transmit side</text>
+  <text x="522" y="406" font-size="12" fill="#7d4e00">inverted + open-drain</text>
+  <text x="522" y="422" font-size="12" fill="#7d4e00">100 % carrier duty</text>
+
+  <!-- GND drop -->
+  <polyline points="520,188 592,240 592,470" fill="none" stroke="#57606a" stroke-width="2.5"/>
+
+  <!-- ESP32 -->
+  <rect x="330" y="470" width="330" height="120" rx="10" fill="#24292f" stroke="#1f2328" stroke-width="2"/>
+  <rect x="378" y="462" width="36" height="16" rx="3" fill="#c9d1d9"/>
+  <rect x="466" y="462" width="36" height="16" rx="3" fill="#c9d1d9"/>
+  <rect x="574" y="462" width="36" height="16" rx="3" fill="#c9d1d9"/>
+  <text x="396" y="502" text-anchor="middle" font-size="12.5" font-weight="600" fill="#e6edf3">GPIO16</text>
+  <text x="484" y="502" text-anchor="middle" font-size="12.5" font-weight="600" fill="#e6edf3">GPIO17</text>
+  <text x="592" y="502" text-anchor="middle" font-size="12.5" font-weight="600" fill="#e6edf3">GND</text>
+  <text x="495" y="538" text-anchor="middle" font-size="16" font-weight="600" fill="#e6edf3">ESP32 DevKit v1</text>
+  <text x="495" y="560" text-anchor="middle" font-size="12.5" fill="#8b949e">powered over USB (5 V) · resistors live at this end, not mid-cable</text>
+
+  <!-- Footnote -->
+  <text x="460" y="622" text-anchor="middle" font-size="12" fill="#57606a">Three wires total. CN301's 5V and XT are relayed straight through the extension — untouched.</text>
+</svg>
