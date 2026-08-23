@@ -1,0 +1,134 @@
+# Discovery tool 3/3 — parameterized decoder (bench tool).
+#
+# Use once the raw dump (02) has given you the real timings. Fill the
+# substitutions below from your measurements (or from the proposal printed
+# by tools/analyze_captures.py), flash, press remote buttons, and read the
+# decoded bytes.
+#
+# The decoder prints BOTH bit orders for every frame. Look for a known
+# preamble (0xA1, 0xAA, 0x55, 0x23...) in either reading — that tells you
+# your unit's bit order (methodology step 6: docs/methodology.md).
+#
+# Both readings are also published as text sensors: Home Assistant keeps
+# their history, so you can do a 20-minute session of methodical remote
+# presses (note each action + time on paper) and correlate afterwards from
+# the HA history browser (methodology step 7).
+#
+# Defaults below = the values measured on my Lennox MWMB012S4. If your unit
+# is a Midea sibling, there is a fair chance they work as-is.
+
+substitutions:
+  name: decoder-template
+  friendly_name: Decoder Template
+  probe_pin: "16"            # GPIO number, through a 10 kOhm series resistor
+  # Header detection window (µs, signed: space is negative, mark positive)
+  header_space_min: "-5400"
+  header_space_max: "-3800"
+  header_mark_min: "3800"
+  header_mark_max: "5400"
+  # A mark longer than this is a 1, shorter is a 0. Set it to the midpoint
+  # (or geometric mean) of your two mark clusters.
+  bit_threshold_us: "1000"
+  # Total bits per frame (whole bytes: 48 = 6 bytes)
+  frame_bits: "48"
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+
+esp32:
+  board: esp32dev
+  framework:
+    type: arduino
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+logger:
+  level: DEBUG
+  logs:
+    remote.beo4: NONE
+    remote.pronto: NONE
+    remote.drayton: NONE
+    remote.rc_switch: NONE
+
+text_sensor:
+  - platform: template
+    name: "Last frame (MSB)"
+    id: frame_msb
+    icon: "mdi:code-braces"
+  - platform: template
+    name: "Last frame (LSB)"
+    id: frame_lsb
+    icon: "mdi:code-braces"
+
+remote_receiver:
+  pin:
+    number: ${probe_pin}
+    mode:
+      input: true
+  dump: []
+  tolerance: 45%
+  filter: 150us
+  idle: 20ms
+  buffer_size: 16kb
+  on_raw:
+    then:
+      - lambda: |-
+          const auto &d = x;
+          int n = d.size();
+          if (n < 8) return;
+
+          // 1. Find the header: a (space, mark) pair inside the windows
+          int start = -1;
+          for (int i = 0; i + 1 < n; i++) {
+            if (d[i]   > ${header_space_min} && d[i]   < ${header_space_max} &&
+                d[i+1] > ${header_mark_min}  && d[i+1] < ${header_mark_max}) {
+              start = i + 2;
+              break;
+            }
+          }
+          if (start < 0) return;
+
+          // 2. Extract bits: pairs of (space, mark), the mark carries the bit.
+          //    If your unit encodes in the SPACE instead, swap the roles of
+          //    d[i] and d[i+1] below.
+          constexpr int NBITS = ${frame_bits};
+          constexpr int NBYTES = (NBITS + 7) / 8;
+          uint8_t msb[NBYTES] = {0};
+          uint8_t lsb[NBYTES] = {0};
+          int nb = 0;
+          for (int i = start; i + 1 < n && nb < NBITS; i += 2) {
+            if (d[i] >= 0) break;            // expecting a space
+            int32_t mark = d[i+1];
+            if (mark < 100) break;
+            uint8_t bit = (mark > ${bit_threshold_us}) ? 1 : 0;
+            msb[nb / 8] |= (bit << (7 - (nb % 8)));
+            lsb[nb / 8] |= (bit << (nb % 8));
+            nb++;
+          }
+          if (nb < NBITS) {
+            ESP_LOGI("dec", "incomplete frame: %d/%d bits", nb, NBITS);
+            return;
+          }
+
+          // 3. Print both bit orders — spot a known preamble in either
+          char bm[3 * NBYTES + 1], bl[3 * NBYTES + 1];
+          int pm = 0, pl = 0;
+          for (int i = 0; i < NBYTES; i++) {
+            pm += sprintf(bm + pm, i ? ".%02X" : "%02X", msb[i]);
+            pl += sprintf(bl + pl, i ? ".%02X" : "%02X", lsb[i]);
+          }
+          ESP_LOGI("dec", "MSB-first: %s", bm);
+          ESP_LOGI("dec", "LSB-first: %s", bl);
+          id(frame_msb).publish_state(bm);
+          id(frame_lsb).publish_state(bl);

@@ -1,0 +1,72 @@
+# Discovery tool 2/3 — raw dump (bench tool).
+#
+# Use once the transition analyzer (01) has shown a pulse-width / IR-style
+# signal (methodology step 5: docs/methodology.md). Two passes:
+#
+#   Pass 1 — swap `dump: raw` for `dump: all` below: every decoder ESPHome
+#   knows tries the signal. If one locks on (e.g. "Received Midea:",
+#   "Received Coolix:"), you are done — use that component and skip the
+#   custom-decoder work entirely.
+#
+#   Pass 2 — `dump: raw` (as shipped): signed durations in the logs.
+#   Positive = mark, negative = space. The on_raw debug line below prints
+#   the first 8 durations of every frame — it gives you the polarity and
+#   the real timings at a glance (methodology step 6).
+#
+# Paste raw dumps into tools/analyze_captures.py for clustering, bit
+# threshold, decoded bytes in both bit orders, and checksum hypotheses.
+
+substitutions:
+  name: raw-dump
+  friendly_name: Raw Dump
+  probe_pin: "16"          # GPIO number, through a 10 kOhm series resistor
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+
+esp32:
+  board: esp32dev
+  framework:
+    type: arduino
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+logger:
+  level: DEBUG
+  logs:
+    # These decoders latch onto almost anything and flood the logs.
+    remote.beo4: NONE
+    remote.pronto: NONE
+    remote.drayton: NONE
+    remote.rc_switch: NONE
+
+remote_receiver:
+  pin:
+    number: ${probe_pin}
+    mode:
+      input: true
+    # inverted: true       # try this if nothing sensible comes out
+  dump: raw                # pass 1: set to `all` first — see header comment
+  tolerance: 45%
+  filter: 150us            # kills sub-150 µs glitches
+  idle: 20ms
+  buffer_size: 16kb
+  on_raw:
+    then:
+      - lambda: |-
+          const auto &d = x;
+          int n = d.size();
+          if (n < 8) return;
+          ESP_LOGI("dbg", "n=%d | d0=%d d1=%d d2=%d d3=%d d4=%d d5=%d d6=%d d7=%d",
+                   n, d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7]);
