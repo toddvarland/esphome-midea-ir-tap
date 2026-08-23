@@ -240,13 +240,29 @@ remote_receiver:
               default:  c->fan_mode = esphome::climate::CLIMATE_FAN_AUTO; break;
             }
 
-            // Setpoint: byte 2 is a dummy in fan-only mode
+            // Setpoint: byte 2 is a dummy in fan-only mode. Bit 5 = °F
+            // scale (62-86 °F, 5 value bits), else °C (17-30, 4 value bits).
             if (m != 0x4) {
-              c->target_temperature = 17 + (o[2] & 0x0F);
+              if (o[2] & 0x20) {
+                c->target_temperature = ((62 + (o[2] & 0x1F)) - 32.0f) / 1.8f;
+              } else {
+                c->target_temperature = 17 + (o[2] & 0x0F);
+              }
             }
 
-            ESP_LOGI("mid", "  -> mode=%d fan=0x%X temp=%.0f  (b2 high nibble = 0x%X)",
-                     (int)c->mode, f, c->target_temperature, (o[2] >> 4) & 0x0F);
+            // Sleep is bit 6 of byte 1
+            c->preset = (o[1] & 0x40) ? esphome::climate::CLIMATE_PRESET_SLEEP
+                                      : esphome::climate::CLIMATE_PRESET_NONE;
+
+            // Bytes 3-4: off/on timers, 0xFF = none (see protocol.md)
+            if (o[3] != 0xFF || o[4] != 0xFF) {
+              ESP_LOGI("mid", "  -> timers: off=%.2fh on=%.2fh",
+                       o[3] == 0xFF ? 0.0f : ((o[3] & 0x7F) + 1) / 4.0f,
+                       o[4] == 0xFF ? 0.0f : ((o[4] & 0x7F) + 1) / 4.0f);
+            }
+
+            ESP_LOGI("mid", "  -> mode=%d fan=0x%X temp=%.1f",
+                     (int)c->mode, f, c->target_temperature);
           }
           c->publish_state();
 

@@ -34,7 +34,7 @@ Six bytes. The first byte selects the frame type, the last is a checksum.
 
 | Prefix | Type | Layout |
 |---|---|---|
-| `0xA1` | Full state | `A1 [b1] [b2] FF FF [checksum]` |
+| `0xA1` | Full state | `A1 [b1] [b2] [off-timer] [on-timer] [checksum]` |
 | `0xA2` | Toggle command | `A2 [cmd] FF FF FF [checksum]` |
 | `0xA4` | Follow Me | `A4 [b1] [b2] [status] [temp] [checksum]` |
 
@@ -45,6 +45,7 @@ Six bytes. The first byte selects the frame type, the last is a checksum.
 | Bits | Field | Values |
 |---|---|---|
 | 7 (`0x80`) | Power | `1` = on · `0` = off |
+| 6 (`0x40`) | Sleep | `1` = sleep mode. Observed: activating Sleep also forces the fan to auto, and the fan stays auto after Sleep is turned off |
 | 3–5 | Fan | `0` **not applicable** · `1` low · `2` medium · `3` high · `4` auto |
 | 0–2 | Mode | `0` cool · `1` dry · `2` auto · `3` heat · `4` fan only |
 
@@ -69,26 +70,54 @@ to change the fan speed from the remote in every mode:
 auto". Both display as AUTO on the remote, but they are distinct protocol states. A
 decoder should handle `0` as its own case, even if it maps both to the same UI value.
 
-### Byte 2 — setpoint
+### Byte 2 — setpoint and temperature scale
+
+For a long while this byte looked like "a nibble `4` plus the temperature". It is not a
+nibble at all — resolved 2026-08-23 by sweeping the remote's hidden °C/°F toggle (hold
+both temperature arrows 3 s) across the full range:
+
+| Bit | Meaning |
+|---|---|
+| 6 (`0x40`) | always set when a setpoint is carried |
+| 5 (`0x20`) | temperature scale: `0` = °C · `1` = °F |
+| 0–4 | value above the scale's minimum |
 
 ```
-temperature (°C) = 17 + (b2 & 0x0F)
+°C frames:  b2 = 0x40 + (temp − 17)    range 0x40–0x4D  (17–30 °C, 4 value bits)
+°F frames:  b2 = 0x60 + (temp − 62)    range 0x60–0x78  (62–86 °F, 5 value bits)
 ```
 
-Verified linear from 17 to 30 °C against real captures — the remote's full range.
+Both formulas verified against a frame for **every single value** of each range. That is
+also why the field needed the extra bit: 25 Fahrenheit steps don't fit in four bits. The
+remote's limits (17–30 °C = 62–86 °F) are the wire limits observed; `0x4E`/`0x4F`
+(31/32 °C) are never emitted and their acceptance by the unit is untested.
 
-- **High nibble**: `4` in every frame seen so far — cool, heat, dry, auto, even power-off
-  frames. The one exception: fan-only mode sends `b2 = 0x5E` (high nibble `5`, low nibble
-  a dummy — there is no setpoint in fan-only). What the nibble encodes is unknown.
-  **Open question A** ([#1](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/1)).
-- **Maximum setpoint — resolved (2026-08-23)**: the remote stops at **30 °C** and emits
-  `A1.98.4D.FF.FF.4D` there (`0x4D` = 17+13). The wire format could carry `0x4E`/`0x4F`
-  (31/32 °C) but the remote never emits them; whether the unit would accept them is
-  untested. Practical range: **17–30 °C**. The high nibble stayed `4` across the whole
-  sweep, maximum included.
+Two special cases:
 
-In fan-only mode the setpoint field is meaningless; a decoder must not sync a temperature
-from it.
+- **Fan-only mode sends `b2 = 0x5E`**, a dummy outside both valid ranges — there is no
+  setpoint in fan-only, and a decoder must not sync a temperature from it.
+- **On a scale switch, the setpoint maps exactly** (62 °F ↔ 17 °C observed at the bottom
+  of the range).
+
+### Bytes 3–4 — timers
+
+The two bytes that every early capture showed as `FF FF` are the **off-timer and
+on-timer** fields, resolved 2026-08-23 by sweeping both timers on the remote:
+
+```
+no timer:  0xFF
+timer set: 0x80 | (quarter-hours − 1)      e.g. 0.5 h → 0x81 · 1 h → 0x83
+                                                1.5 h → 0x85 · 20 h → 0xCF
+byte 3 = off-timer · byte 4 = on-timer
+```
+
+Verified on 0.5 / 1 / 1.5 / 20 h for both fields. The protocol has 15-minute
+resolution; the remote only exposes 30-minute steps (up to 10 h, then hourly).
+
+One semantic worth knowing: **an on-timer frame describes the future state.** Setting an
+on-timer while the unit is off emits frames with the power bit set plus the full target
+state — the unit stays off until the timer fires. Cancelling reverts to a power-0 frame.
+Very Midea: everything is absolute state, the timer field just says when.
 
 ### Power-off frames
 
@@ -183,7 +212,8 @@ Good news for transmitting: this is the standard Midea checksum.
 > "cool, 17 °C". That checksum is invalid — the correct checksum for `A1.A0.40.FF.FF`
 > is `0x6E`, and `0x5F` is exactly the checksum of `A1.81.40.FF.FF` (dry, 17 °C). The
 > note almost certainly mixed two lines from the same session. Every other frame in the
-> corpus verifies. Caught by `decode_frame.py --selftest`.
+> corpus verifies. Caught by `decode_frame.py --selftest`. A genuine 17 °C capture
+> (`A1.90.40.FF.FF.4E`, fan medium) later confirmed the bottom of the range.
 
 ## Captured frames
 
@@ -222,6 +252,20 @@ history in Home Assistant — a free capture corpus. All checksums verify.
 | `A1.9C.5E.FF.FF.53` | Fan only · **high** | |
 | `A1.1A.45.FF.FF.C1` | **Off** (midea_ir flavor: mode bits 2, fan kept) | Transmitted by ESPHome, accepted by the unit |
 
+### Field-discovery session (2026-08-23 evening, remote presses)
+
+| Frame | Meaning |
+|---|---|
+| `A1.E0.44.FF.FF.2A` | **Sleep on** (bit 6) · cool · fan forced auto · 21 °C |
+| `A1.A0.44.83.FF.29` | Cool · auto · 21 °C · **off-timer 1 h** |
+| `A1.A0.44.CF.FF.46` | Same · **off-timer 20 h** |
+| `A1.90.45.FF.83.08` | Cool · medium · 22 °C · **on-timer 1 h** (power bit = future state) |
+| `A1.90.78.FF.FF.6A` | Cool · medium · **86 °F** (°F scale, top of range) |
+| `A1.90.6B.FF.FF.79` | Cool · medium · **73 °F** |
+| `A1.90.60.FF.FF.76` | Cool · medium · **62 °F** (bottom of range) |
+| `A1.90.40.FF.FF.4E` | Cool · medium · **17 °C** — real capture of the range bottom |
+| `A1.14.5E.FF.FF.DB` | Off · fan-only (dummy `0x5E` persists when off) |
+
 ### One observation worth keeping
 
 The remote transmits the **complete absolute state** on every key press, not an
@@ -249,7 +293,7 @@ Tracked as GitHub issues — updated as tests land.
 
 | # | Question | Status |
 |---|---|---|
-| A | Byte 2 high nibble (`4`, `5` in fan-only): sleep? timer? scale flag? | **Open** (max setpoint resolved: 17–30 °C) — [#1](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/1) |
+| A | Byte 2 high bits | **Resolved** (bit 5 = °C/°F scale flag + 5-bit value; full °F map; ranges 17–30 °C / 62–86 °F) — [#1](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/1) closed |
 | B | Follow Me temperature encoding | **Encoding resolved** (b4 = displayed + 1 · status byte · ~197 s cadence); transmit-side validation remains — [#2](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/2) |
 | C | Display-board timings vs standard Midea; why the stock decoder fails RX | **Half-solved** (loopback + both-dialects proven; polarity hypothesis) — [#3](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/3) |
 | D | Fan bits `0` vs `4` | **Resolved**: `0` = mode-locked auto (table above) |

@@ -101,13 +101,13 @@ après-midi. La boîte à outils, dans l'ordre d'utilisation :
 | [esphome/03-decoder-template.yaml](esphome/03-decoder-template.yaml) | Décodeur paramétrable — vos timings en substitutions |
 | [esphome/04-protocol-lab.yaml](esphome/04-protocol-lab.yaml) | Émettre des trames arbitraires depuis HA et les entendre décodées en retour — validation et sondage du protocole |
 | [tools/analyze_captures.py](tools/analyze_captures.py) | Captures collées → clusters de durées, hypothèse d'encodage, seuil de bit, deux ordres de bits, batterie de checksums |
-| [tools/decode_frame.py](tools/decode_frame.py) | Décoder/encoder/vérifier les trames de ce protocole (`--selftest` = corpus de 44 trames) |
+| [tools/decode_frame.py](tools/decode_frame.py) | Décoder/encoder/vérifier les trames de ce protocole (`--selftest` = corpus de 62 trames) |
 
 ## Carte du dépôt
 
 | Doc | Contenu |
 |---|---|
-| [docs/protocol.md](docs/protocol.md) | Le protocole décodé : champs, checksum, 30+ trames vérifiées, questions ouvertes |
+| [docs/protocol.md](docs/protocol.md) | Le protocole décodé : tous les champs, checksum, 60+ trames vérifiées |
 | [docs/methodology.md](docs/methodology.md) | ⭐ Comment rétro-concevoir votre propre unité |
 | [docs/wiring.md](docs/wiring.md) | Pièces, broches, résistances, procédure, compatibilité des cartes |
 | [docs/finding-the-bus.md](docs/finding-the-bus.md) | Quel connecteur choisir, et le test de vie en 10 minutes |

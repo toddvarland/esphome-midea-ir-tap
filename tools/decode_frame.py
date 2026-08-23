@@ -8,7 +8,8 @@ Frame layout (MSB-first bytes, as captured on the wire):
 
     [prefix] [b1] [b2] [b3] [b4] [checksum]
 
-    prefix 0xA1  full-state frame     b1 = power/fan/mode, b2 = setpoint
+    prefix 0xA1  full-state frame     b1 = power/sleep/fan/mode, b2 = setpoint
+                                      (bit 5 = degF scale), b3/b4 = off/on timers
     prefix 0xA2  toggle command       b1 = command id, rest 0xFF
     prefix 0xA4  Follow Me           b1/b2 = state, b3 = status, b4 = temp
 
@@ -119,17 +120,34 @@ def decode(frame) -> dict:
     fan_code = (b1 >> 3) & 0x07
     out["type"] = "state"
     out["power"] = bool(b1 & 0x80)
+    out["sleep"] = bool(b1 & 0x40)
     out["mode"] = MODES.get(mode_code, f"unknown ({mode_code})")
     out["fan"] = FANS.get(fan_code, f"unknown ({fan_code})")
     if mode_code == MODE_CODES["fan_only"]:
         out["setpoint_c"] = None  # byte 2 carries a dummy value (0x5E observed)
-    else:
+    elif b2 & 0x20:  # bit 5 = Fahrenheit scale (5 value bits)
+        out["scale"] = "F"
+        out["setpoint_f"] = 62 + (b2 & 0x1F)
+    else:  # Celsius (4 value bits)
+        out["scale"] = "C"
         out["setpoint_c"] = 17 + (b2 & 0x0F)
-    out["b2_high_nibble"] = (b2 >> 4) & 0x0F  # meaning unknown (open question A)
+    out["off_timer_h"] = None if frame[3] == 0xFF else ((frame[3] & 0x7F) + 1) / 4
+    out["on_timer_h"] = None if frame[4] == 0xFF else ((frame[4] & 0x7F) + 1) / 4
     return out
 
 
-def encode(power: bool, mode: str, fan: str, temp) -> list:
+def _timer_byte(hours):
+    """Encode a timer: None -> 0xFF, else 0x80 | (quarter-hours - 1)."""
+    if hours is None:
+        return 0xFF
+    quarters = int(round(hours * 4))
+    if not 1 <= quarters <= 96:
+        raise ValueError("timer must be 0.25..24 hours")
+    return 0x80 | (quarters - 1)
+
+
+def encode(power: bool, mode: str, fan: str, temp, sleep: bool = False,
+           fahrenheit: bool = False, off_timer_h=None, on_timer_h=None) -> list:
     """Build a 6-byte state frame. temp is ignored in fan_only mode."""
     if mode not in MODE_CODES:
         raise ValueError(f"mode must be one of {sorted(MODE_CODES)}")
@@ -138,20 +156,24 @@ def encode(power: bool, mode: str, fan: str, temp) -> list:
 
     # Dry and auto lock the fan: the remote always emits 0 there.
     fan_code = 0x0 if mode in FAN_LOCKED_MODES else FAN_CODES[fan]
-    b1 = (0x80 if power else 0x00) | (fan_code << 3) | MODE_CODES[mode]
+    b1 = ((0x80 if power else 0x00) | (0x40 if sleep else 0x00)
+          | (fan_code << 3) | MODE_CODES[mode])
 
     if mode == "fan_only":
         b2 = FAN_ONLY_DUMMY_B2
+    elif fahrenheit:
+        if temp is None or not 62 <= int(temp) <= 86:
+            raise ValueError("temp must be 62..86 degF")
+        b2 = 0x60 | (int(temp) - 62)
     else:
         if temp is None or not 17 <= int(temp) <= 32:
             raise ValueError("temp must be 17..32 degC")
         if int(temp) > 30:
             print("warning: the remote never emits >30 degC (its range ends "
                   "at 30); unit acceptance untested", file=sys.stderr)
-        # High nibble 4 in every frame observed outside fan-only mode.
         b2 = 0x40 | ((int(temp) - 17) & 0x0F)
 
-    body = [0xA1, b1, b2, 0xFF, 0xFF]
+    body = [0xA1, b1, b2, _timer_byte(off_timer_h), _timer_byte(on_timer_h)]
     return body + [checksum(body)]
 
 
@@ -208,6 +230,29 @@ HISTORY_FRAMES = [
 ]
 
 
+# Field-discovery session, 2026-08-23 evening: Sleep bit, both timer fields,
+# and the Fahrenheit scale swept across its full range.
+FIELD_FRAMES = [
+    ("A1.E0.44.FF.FF.2A", {"sleep": True, "mode": "cool", "fan": "auto", "setpoint_c": 21}),
+    ("A1.A0.44.81.FF.2B", {"off_timer_h": 0.5}),
+    ("A1.A0.44.83.FF.29", {"off_timer_h": 1.0}),
+    ("A1.A0.44.85.FF.2D", {"off_timer_h": 1.5}),
+    ("A1.A0.44.CF.FF.46", {"off_timer_h": 20.0}),
+    ("A1.90.45.FF.81.0A", {"on_timer_h": 0.5, "setpoint_c": 22}),
+    ("A1.90.45.FF.83.08", {"on_timer_h": 1.0}),
+    ("A1.90.45.FF.85.0C", {"on_timer_h": 1.5}),
+    ("A1.90.45.FF.CF.7B", {"on_timer_h": 20.0}),
+    ("A1.90.78.FF.FF.6A", {"scale": "F", "setpoint_f": 86}),
+    ("A1.90.70.FF.FF.66", {"scale": "F", "setpoint_f": 78}),
+    ("A1.90.6B.FF.FF.79", {"scale": "F", "setpoint_f": 73}),
+    ("A1.90.60.FF.FF.76", {"scale": "F", "setpoint_f": 62}),
+    ("A1.90.40.FF.FF.4E", {"scale": "C", "setpoint_c": 17, "fan": "medium"}),
+    ("A1.90.44.FF.FF.4A", {"setpoint_c": 21}),
+    ("A1.14.5E.FF.FF.DB", {"power": False, "mode": "fan_only", "setpoint_c": None}),
+    ("A1.82.45.FF.FF.59", {"mode": "auto", "fan": "auto (locked by mode)"}),
+    ("A1.10.45.FF.FF.CB", {"power": False, "setpoint_c": 22}),
+]
+
 # Follow Me warm-up session, 2026-08-23: remote chilled in the fridge, frames
 # paired with the remote's displayed value while warming up in front of the unit.
 # Byte 4 ran displayed+1 on every synchronized pair; byte 3 = FM status.
@@ -234,7 +279,7 @@ def selftest() -> int:
             failures += 1
             print(f"FAIL  {label}")
 
-    for text, expected in BRIEF_FRAMES + HISTORY_FRAMES + FOLLOWME_FRAMES:
+    for text, expected in BRIEF_FRAMES + HISTORY_FRAMES + FOLLOWME_FRAMES + FIELD_FRAMES:
         frame = parse_frame(text)
         check(verify(frame), f"checksum {text}")
         got = decode(frame)
@@ -252,8 +297,19 @@ def selftest() -> int:
           "encode dry (fan forced to 0)")
     check(encode(True, "cool", "high", 22) == parse_frame("A1.98.45.FF.FF.43"),
           "encode cool/high/22")
+    check(encode(True, "cool", "auto", 21, sleep=True) == parse_frame("A1.E0.44.FF.FF.2A"),
+          "encode sleep")
+    check(encode(True, "cool", "auto", 21, off_timer_h=1) == parse_frame("A1.A0.44.83.FF.29"),
+          "encode off-timer 1h")
+    check(encode(True, "cool", "medium", 22, on_timer_h=20) == parse_frame("A1.90.45.FF.CF.7B"),
+          "encode on-timer 20h")
+    check(encode(True, "cool", "medium", 73, fahrenheit=True) == parse_frame("A1.90.6B.FF.FF.79"),
+          "encode 73 degF")
+    check(encode(True, "cool", "medium", 86, fahrenheit=True) == parse_frame("A1.90.78.FF.FF.6A"),
+          "encode 86 degF")
 
-    total = len(BRIEF_FRAMES) + len(HISTORY_FRAMES) + len(FOLLOWME_FRAMES)
+    total = (len(BRIEF_FRAMES) + len(HISTORY_FRAMES) + len(FOLLOWME_FRAMES)
+             + len(FIELD_FRAMES))
     if failures:
         print(f"selftest: {failures} failure(s) over {total} frames")
         return 1
@@ -269,7 +325,11 @@ def main() -> int:
     ap.add_argument("--power", choices=["on", "off"], default="on")
     ap.add_argument("--mode", choices=sorted(MODE_CODES), default="cool")
     ap.add_argument("--fan", choices=sorted(FAN_CODES), default="auto")
-    ap.add_argument("--temp", type=int, default=None, help="setpoint 17..32 degC")
+    ap.add_argument("--temp", type=int, default=None, help="setpoint 17..32 degC (62..86 with --fahrenheit)")
+    ap.add_argument("--fahrenheit", action="store_true", help="temp is degF (sets the scale bit)")
+    ap.add_argument("--sleep", action="store_true", help="set the sleep bit")
+    ap.add_argument("--off-timer", type=float, default=None, metavar="H", help="off-timer in hours (0.25..24)")
+    ap.add_argument("--on-timer", type=float, default=None, metavar="H", help="on-timer in hours (0.25..24)")
     ap.add_argument("--selftest", action="store_true")
     args = ap.parse_args()
 
@@ -282,7 +342,9 @@ def main() -> int:
         return 0
 
     if args.encode:
-        frame = encode(args.power == "on", args.mode, args.fan, args.temp)
+        frame = encode(args.power == "on", args.mode, args.fan, args.temp,
+                       sleep=args.sleep, fahrenheit=args.fahrenheit,
+                       off_timer_h=args.off_timer, on_timer_h=args.on_timer)
         print(fmt(frame))
         return 0
 

@@ -98,13 +98,13 @@ toolkit, in the order you'll use it:
 | [esphome/03-decoder-template.yaml](esphome/03-decoder-template.yaml) | Parameterized decoder — plug in your own timings |
 | [esphome/04-protocol-lab.yaml](esphome/04-protocol-lab.yaml) | Transmit arbitrary frames from HA and hear them decoded back — protocol validation and probing |
 | [tools/analyze_captures.py](tools/analyze_captures.py) | Paste captures → duration clusters, encoding hypothesis, bit threshold, both bit orders, checksum battery |
-| [tools/decode_frame.py](tools/decode_frame.py) | Decode/encode/verify frames of this protocol (`--selftest` runs the 44-frame corpus) |
+| [tools/decode_frame.py](tools/decode_frame.py) | Decode/encode/verify frames of this protocol (`--selftest` runs the 62-frame corpus) |
 
 ## Repository map
 
 | Doc | Contents |
 |---|---|
-| [docs/protocol.md](docs/protocol.md) | The full decoded protocol: fields, checksum, 30+ verified frames, open questions |
+| [docs/protocol.md](docs/protocol.md) | The full decoded protocol: every field, checksum, 60+ verified frames |
 | [docs/methodology.md](docs/methodology.md) | ⭐ How to reverse-engineer your own unit |
 | [docs/wiring.md](docs/wiring.md) | Parts, pins, resistors, install procedure, board compatibility |
 | [docs/finding-the-bus.md](docs/finding-the-bus.md) | Which connector to pick, and the 10-minute liveness test |
@@ -113,12 +113,12 @@ toolkit, in the order you'll use it:
 
 ## Status & open questions
 
-Working daily on one unit since August 2026. Three protocol questions remain open —
-tracked as issues, contributions welcome:
+Working daily on one unit since August 2026. The state frame is fully mapped; what
+remains is tracked as issues, contributions welcome:
 
 | Question | Status |
 |---|---|
-| Byte 2 high nibble | [Open — #1](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/1) (max setpoint resolved: 17–30 °C) |
+| Byte 2 high bits | [Resolved — #1](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/1): °C/°F scale flag, full byte mapped |
 | Follow Me temperature encoding | [Encoding resolved — #2](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/2) — transmit-side validation remains |
 | Display-board timings vs standard Midea | [Half-solved — #3](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/3) |
 
