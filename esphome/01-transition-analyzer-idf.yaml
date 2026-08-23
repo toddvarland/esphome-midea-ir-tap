@@ -1,12 +1,13 @@
 # Discovery tool 1/3 — transition analyzer, ESP-IDF variant.
 #
-# *** UNTESTED ***
+# *** UNTESTED ON HARDWARE ***
 # Port of 01-transition-analyzer.yaml for targets that ESPHome only supports
 # under the esp-idf framework (ESP32-C6; also usable on S2/S3). The Arduino
 # calls (pinMode/digitalRead) are replaced by IDF gpio calls; millis()/
 # micros()/delay() come from ESPHome's framework-portable HAL and stay as-is.
-# Schema-validated only — never compiled to hardware by me. If you run it,
-# please report the result (success or failure) in an issue.
+# Compiles cleanly for esp32-c6-devkitc-1 on ESPHome 2026.6.2 (esp-idf) —
+# but it has never run on a real board. If you run it, please report the
+# result (success or failure) in an issue.
 #
 # Same workflow as the Arduino variant:
 #   1. "Capture signal" -> arms, waits for a first transition (20 s timeout)
