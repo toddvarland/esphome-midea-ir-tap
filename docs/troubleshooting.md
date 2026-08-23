@@ -41,6 +41,6 @@ every manipulation.
 
 ## Still stuck?
 
-Open an issue with the [Report your unit](../../issues/new/choose) template — including
+Open an issue with the [Report your unit](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/new/choose) template — including
 negative results. Frames, raw captures and multimeter readings welcome;
 [`tools/analyze_captures.py`](../tools/analyze_captures.py) output even more so.

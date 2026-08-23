@@ -217,7 +217,7 @@ works, but the unit is no longer in factory state without a re-crimp.
 
 I tested **one** board. Everything else below is analysis, not experience — treated as
 such, and I invite you to confirm or refute via
-[an issue](../../issues/new/choose).
+[an issue](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/new/choose).
 
 | Board | Status | Notes |
 |---|---|---|
@@ -286,5 +286,5 @@ it**; I haven't.
 >
 > **Not recommended:** ESP32-C2 and ESP32-C61 (no hardware RMT), ESP8266.
 >
-> Tried it on another board? [Open an issue](../../issues/new/choose) — success or
+> Tried it on another board? [Open an issue](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/new/choose) — success or
 > failure, both are useful.
