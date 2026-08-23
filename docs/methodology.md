@@ -16,6 +16,7 @@ Tools referenced below, all in this repo:
 | [`esphome/01-transition-analyzer.yaml`](../esphome/01-transition-analyzer.yaml) | Turn the ESP32 into a mini logic analyzer (step 4) |
 | [`esphome/02-raw-dump.yaml`](../esphome/02-raw-dump.yaml) | `remote_receiver` raw dumps (steps 5–6) |
 | [`esphome/03-decoder-template.yaml`](../esphome/03-decoder-template.yaml) | Parameterized decoder to adapt to your timings (steps 6–7) |
+| [`esphome/04-protocol-lab.yaml`](../esphome/04-protocol-lab.yaml) | Transmit arbitrary frames, hear them decoded back (step 9) |
 | [`tools/analyze_captures.py`](../tools/analyze_captures.py) | Automates steps 4–8 on pasted captures |
 | [`tools/decode_frame.py`](../tools/decode_frame.py) | Checksum reference, once you reach step 8 |
 
@@ -377,7 +378,9 @@ automatically across every frame you feed it.
 ## Step 9 — Validate by transmitting
 
 Wire a GPIO output onto the same line (through a low resistor, ~220 Ω, open-drain) and
-transmit a known frame.
+transmit a known frame. [`esphome/04-protocol-lab.yaml`](../esphome/04-protocol-lab.yaml)
+does exactly this: an HA action to transmit any 5-byte frame, with the decoder still
+running so you hear your own transmission decoded back.
 
 | Unit reaction | Interpretation |
 |---|---|

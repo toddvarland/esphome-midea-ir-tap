@@ -96,6 +96,7 @@ toolkit, in the order you'll use it:
 | [esphome/01-transition-analyzer.yaml](esphome/01-transition-analyzer.yaml) | ESP32 as a mini logic analyzer — measures raw transitions ([IDF variant](esphome/01-transition-analyzer-idf.yaml)) |
 | [esphome/02-raw-dump.yaml](esphome/02-raw-dump.yaml) | `remote_receiver` raw dumps, known-decoder first pass |
 | [esphome/03-decoder-template.yaml](esphome/03-decoder-template.yaml) | Parameterized decoder — plug in your own timings |
+| [esphome/04-protocol-lab.yaml](esphome/04-protocol-lab.yaml) | Transmit arbitrary frames from HA and hear them decoded back — protocol validation and probing |
 | [tools/analyze_captures.py](tools/analyze_captures.py) | Paste captures → duration clusters, encoding hypothesis, bit threshold, both bit orders, checksum battery |
 | [tools/decode_frame.py](tools/decode_frame.py) | Decode/encode/verify frames of this protocol (`--selftest` runs the 33-frame corpus) |
 

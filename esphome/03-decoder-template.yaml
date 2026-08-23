@@ -1,4 +1,4 @@
-# Discovery tool 3/3 — parameterized decoder (bench tool).
+# Discovery tool 3/4 — parameterized decoder (bench tool).
 #
 # Use once the raw dump (02) has given you the real timings. Fill the
 # substitutions below from your measurements (or from the proposal printed

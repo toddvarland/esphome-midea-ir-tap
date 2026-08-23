@@ -1,4 +1,4 @@
-# Discovery tool 1/3 — transition analyzer, ESP-IDF variant.
+# Discovery tool 1/4 — transition analyzer, ESP-IDF variant.
 #
 # *** UNTESTED ON HARDWARE ***
 # Port of 01-transition-analyzer.yaml for targets that ESPHome only supports

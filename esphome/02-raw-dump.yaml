@@ -1,4 +1,4 @@
-# Discovery tool 2/3 — raw dump (bench tool).
+# Discovery tool 2/4 — raw dump (bench tool).
 #
 # Use once the transition analyzer (01) has shown a pulse-width / IR-style
 # signal (methodology step 5: docs/methodology.md). Two passes:

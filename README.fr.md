@@ -99,6 +99,7 @@ après-midi. La boîte à outils, dans l'ordre d'utilisation :
 | [esphome/01-transition-analyzer.yaml](esphome/01-transition-analyzer.yaml) | L'ESP32 en mini-analyseur logique ([variante IDF](esphome/01-transition-analyzer-idf.yaml)) |
 | [esphome/02-raw-dump.yaml](esphome/02-raw-dump.yaml) | Dumps bruts `remote_receiver`, premier passage des décodeurs connus |
 | [esphome/03-decoder-template.yaml](esphome/03-decoder-template.yaml) | Décodeur paramétrable — vos timings en substitutions |
+| [esphome/04-protocol-lab.yaml](esphome/04-protocol-lab.yaml) | Émettre des trames arbitraires depuis HA et les entendre décodées en retour — validation et sondage du protocole |
 | [tools/analyze_captures.py](tools/analyze_captures.py) | Captures collées → clusters de durées, hypothèse d'encodage, seuil de bit, deux ordres de bits, batterie de checksums |
 | [tools/decode_frame.py](tools/decode_frame.py) | Décoder/encoder/vérifier les trames de ce protocole (`--selftest` = corpus de 33 trames) |
 

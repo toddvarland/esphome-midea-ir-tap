@@ -1,0 +1,183 @@
+# Discovery tool 4/4 — protocol lab (bench tool).
+#
+# The transmit half of the toolkit (methodology step 9: docs/methodology.md).
+# Once 03 decodes your frames, this config lets you VALIDATE the protocol by
+# transmitting arbitrary frames onto the same wire, while keeping the decoder
+# running — the receiver hears your own transmissions (RMT RX and TX are
+# independent channels), so every frame you send comes back decoded.
+#
+# From Home Assistant (Developer tools -> Actions):
+#   action: esphome.protocol_lab_transmit_frame
+#   data: { b1: 0xA1, b2: 0xA0, b3: 0x44, b4: 0xFF, b5: 0xFF }
+# The Midea checksum (6th byte) is computed by ESPHome — pass 5 bytes.
+#
+# How to read the unit's reaction (methodology step 9):
+#   executes the command        -> protocol + checksum correct
+#   beeps / error on display    -> frame received but rejected: good sign
+#   nothing                     -> timings, polarity or carrier wrong
+#
+# Wiring is the same as production: RX through 10 kOhm, TX through 220 Ohm,
+# open-drain (docs/wiring.md). Do not transmit without the 220 Ohm resistor.
+
+substitutions:
+  name: protocol-lab
+  friendly_name: Protocol Lab
+  rx_pin: "16"
+  tx_pin: "17"
+  # Decoder parameters — same meaning as in 03-decoder-template.yaml
+  header_space_min: "-5400"
+  header_space_max: "-3800"
+  header_mark_min: "3800"
+  header_mark_max: "5400"
+  bit_threshold_us: "1000"
+  frame_bits: "48"
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+
+esp32:
+  board: esp32dev
+  framework:
+    type: arduino
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+  actions:
+    - action: transmit_frame
+      variables:
+        b1: int
+        b2: int
+        b3: int
+        b4: int
+        b5: int
+      then:
+        - remote_transmitter.transmit_midea:
+            transmitter_id: tx_ir
+            code: !lambda |-
+              return std::vector<uint8_t>{
+                (uint8_t) b1, (uint8_t) b2, (uint8_t) b3,
+                (uint8_t) b4, (uint8_t) b5};
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+logger:
+  level: DEBUG
+  logs:
+    remote.beo4: NONE
+    remote.pronto: NONE
+    remote.drayton: NONE
+    remote.rc_switch: NONE
+
+remote_transmitter:
+  id: tx_ir
+  pin:
+    number: ${tx_pin}
+    inverted: true
+    mode:
+      output: true
+      open_drain: true
+  carrier_duty_percent: 100%
+
+text_sensor:
+  - platform: template
+    name: "Last frame (MSB)"
+    id: frame_msb
+    icon: "mdi:code-braces"
+  - platform: template
+    name: "Last frame (LSB)"
+    id: frame_lsb
+    icon: "mdi:code-braces"
+
+button:
+  # Known-good state frame: on, cool, fan auto, 21 degC (A1.A0.44.FF.FF + checksum)
+  - platform: template
+    name: "TX known-good (cool auto 21)"
+    icon: "mdi:send-check"
+    on_press:
+      - remote_transmitter.transmit_midea:
+          transmitter_id: tx_ir
+          code: [0xA1, 0xA0, 0x44, 0xFF, 0xFF]
+
+  # Protocol probe (open question D'): dry mode WITH fan bits set (high) —
+  # a combination the remote never emits. Does the unit ignore the fan field,
+  # or reject the frame? (A1.99.44.FF.FF -> checksum 0x43)
+  - platform: template
+    name: "TX probe: dry + fan high (D')"
+    icon: "mdi:test-tube"
+    on_press:
+      - remote_transmitter.transmit_midea:
+          transmitter_id: tx_ir
+          code: [0xA1, 0x99, 0x44, 0xFF, 0xFF]
+
+  - platform: restart
+    name: "Restart"
+    entity_category: config
+
+remote_receiver:
+  id: rx_ir
+  pin:
+    number: ${rx_pin}
+    mode:
+      input: true
+  dump: []
+  tolerance: 45%
+  filter: 150us
+  idle: 20ms
+  buffer_size: 16kb
+  on_raw:
+    then:
+      - lambda: |-
+          const auto &d = x;
+          int n = d.size();
+          if (n < 8) return;
+
+          // Raw head: polarity + real durations of whatever was heard —
+          // including this device's own transmissions (loopback).
+          ESP_LOGI("dbg", "n=%d | d0=%d d1=%d d2=%d d3=%d d4=%d d5=%d d6=%d d7=%d",
+                   n, d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7]);
+
+          // Same decoder as 03-decoder-template.yaml
+          int start = -1;
+          for (int i = 0; i + 1 < n; i++) {
+            if (d[i]   > ${header_space_min} && d[i]   < ${header_space_max} &&
+                d[i+1] > ${header_mark_min}  && d[i+1] < ${header_mark_max}) {
+              start = i + 2;
+              break;
+            }
+          }
+          if (start < 0) return;
+
+          constexpr int NBITS = ${frame_bits};
+          constexpr int NBYTES = (NBITS + 7) / 8;
+          uint8_t msb[NBYTES] = {0};
+          uint8_t lsb[NBYTES] = {0};
+          int nb = 0;
+          for (int i = start; i + 1 < n && nb < NBITS; i += 2) {
+            if (d[i] >= 0) break;
+            int32_t mark = d[i+1];
+            if (mark < 100) break;
+            uint8_t bit = (mark > ${bit_threshold_us}) ? 1 : 0;
+            msb[nb / 8] |= (bit << (7 - (nb % 8)));
+            lsb[nb / 8] |= (bit << (nb % 8));
+            nb++;
+          }
+          if (nb < NBITS) return;
+
+          char bm[3 * NBYTES + 1], bl[3 * NBYTES + 1];
+          int pm = 0, pl = 0;
+          for (int i = 0; i < NBYTES; i++) {
+            pm += sprintf(bm + pm, i ? ".%02X" : "%02X", msb[i]);
+            pl += sprintf(bl + pl, i ? ".%02X" : "%02X", lsb[i]);
+          }
+          ESP_LOGI("dec", "MSB-first: %s", bm);
+          ESP_LOGI("dec", "LSB-first: %s", bl);
+          id(frame_msb).publish_state(bm);
+          id(frame_lsb).publish_state(bl);
