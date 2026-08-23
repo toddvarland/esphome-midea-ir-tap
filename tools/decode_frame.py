@@ -137,8 +137,8 @@ def encode(power: bool, mode: str, fan: str, temp) -> list:
         if temp is None or not 17 <= int(temp) <= 32:
             raise ValueError("temp must be 17..32 degC")
         if int(temp) > 30:
-            print("warning: >30 degC is beyond the range observed on the tested "
-                  "unit (open question A)", file=sys.stderr)
+            print("warning: the remote never emits >30 degC (its range ends "
+                  "at 30); unit acceptance untested", file=sys.stderr)
         # High nibble 4 in every frame observed outside fan-only mode.
         b2 = 0x40 | ((int(temp) - 17) & 0x0F)
 
@@ -190,6 +190,7 @@ HISTORY_FRAMES = [
     ("A1.98.47.FF.FF.41", {"setpoint_c": 24}),
     ("A1.98.48.FF.FF.4A", {"setpoint_c": 25}),
     ("A1.98.4A.FF.FF.48", {"setpoint_c": 27}),
+    ("A1.98.4D.FF.FF.4D", {"setpoint_c": 30}),  # remote maximum (test A6)
     ("A1.9A.45.FF.FF.41", {"mode": "auto"}),
     ("A1.81.45.FF.FF.5A", {"mode": "dry", "fan": "auto (locked by mode)"}),
     ("A1.8C.5E.FF.FF.4B", {"mode": "fan_only", "fan": "low"}),

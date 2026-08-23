@@ -248,8 +248,8 @@ remote_receiver:
 
 # --- Buttons ---------------------------------------------------------------
 button:
-  # 17-30 °C: the range observed on my unit so far. The wire format could
-  # carry up to 32 — unverified (protocol.md, open question A).
+  # 17-30 °C: the remote's full range, confirmed. The wire format could
+  # carry up to 32 — never emitted by the remote, unit acceptance untested.
   - platform: template
     name: "Setpoint +"
     icon: "mdi:thermometer-plus"

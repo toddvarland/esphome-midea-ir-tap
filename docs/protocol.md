@@ -75,15 +75,17 @@ decoder should handle `0` as its own case, even if it maps both to the same UI v
 temperature (°C) = 17 + (b2 & 0x0F)
 ```
 
-Verified linear from 17 to 27 °C against real captures. Two open edges:
+Verified linear from 17 to 30 °C against real captures — the remote's full range.
 
 - **High nibble**: `4` in every frame seen so far — cool, heat, dry, auto, even power-off
   frames. The one exception: fan-only mode sends `b2 = 0x5E` (high nibble `5`, low nibble
   a dummy — there is no setpoint in fan-only). What the nibble encodes is unknown.
   **Open question A** ([#1](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/1)).
-- **Maximum setpoint**: the formula allows up to 32 °C (`0x4F`), but the highest value
-  ever captured is 27 °C. Whether the remote (and the unit) stop at 30 or go beyond is
-  untested. **Open question A** ([#1](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/1)), test A6.
+- **Maximum setpoint — resolved (2026-08-23)**: the remote stops at **30 °C** and emits
+  `A1.98.4D.FF.FF.4D` there (`0x4D` = 17+13). The wire format could carry `0x4E`/`0x4F`
+  (31/32 °C) but the remote never emits them; whether the unit would accept them is
+  untested. Practical range: **17–30 °C**. The high nibble stayed `4` across the whole
+  sweep, maximum included.
 
 In fan-only mode the setpoint field is meaningless; a decoder must not sync a temperature
 from it.
@@ -179,7 +181,8 @@ history in Home Assistant — a free capture corpus. All checksums verify.
 | Frame | Meaning | Context |
 |---|---|---|
 | `A1.98.42.FF.FF.44` … `A1.98.48.FF.FF.4A` | Cool · high · 19→25 °C | HA setpoint steps, one frame per degree — formula confirmed linear |
-| `A1.98.4A.FF.FF.48` | Cool · high · **27 °C** | Away-mode setpoint; highest value ever captured |
+| `A1.98.4A.FF.FF.48` | Cool · high · 27 °C | Away-mode setpoint |
+| `A1.98.4D.FF.FF.4D` | Cool · high · **30 °C** | The remote's maximum (test A6, 2026-08-23) |
 | `A1.9A.45.FF.FF.41` | On · **auto mode** · 22 °C | Commanded from HA |
 | `A1.81.45.FF.FF.5A` | On · dry (fan locked) · 22 °C | |
 | `A1.8C.5E.FF.FF.4B` | Fan only · **low** | Fan-only carries all four speeds — |
@@ -214,7 +217,7 @@ Tracked as GitHub issues — updated as tests land.
 
 | # | Question | Status |
 |---|---|---|
-| A | Byte 2 high nibble (`4`, `5` in fan-only): sleep? timer? scale flag? And the real max setpoint (30 or 32?) | **Open** — [#1](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/1) |
+| A | Byte 2 high nibble (`4`, `5` in fan-only): sleep? timer? scale flag? | **Open** (max setpoint resolved: 17–30 °C) — [#1](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/1) |
 | B | Follow Me byte 4 = remote temperature in °C? | **Open** (single data point) — [#2](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/2) |
 | C | Display-board timings vs standard Midea; why the stock decoder fails RX | **Half-solved** (loopback + both-dialects proven; polarity hypothesis) — [#3](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/3) |
 | D | Fan bits `0` vs `4` | **Resolved**: `0` = mode-locked auto (table above) |
