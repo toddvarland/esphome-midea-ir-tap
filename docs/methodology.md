@@ -403,9 +403,9 @@ They teach as much as the successes.
    into the built-in Midea decoder's acceptance window — it decoded correctly, but
    erratically. Removing the module "broke" what seemed to work — when in reality I was
    seeing the real signal for the first time. *A result you cannot explain is not a
-   result you own.* (Postscript: that accident was also a clue — the transceiver was
-   inverting the signal, which is now the leading hypothesis for
-   [open question C](protocol.md#open-questions).)
+   result you own.* (Postscript: that accident was also the key clue — the transceiver was
+   inverting the signal, and the inverted-polarity explanation was later
+   [measured and confirmed](protocol.md#two-transmitters-one-wire).)
 3. **Blaming a signal change when a wire had moved.** Several cycles lost. *Before
    suspecting the software, validate mechanically: touching the probe wire must produce
    noise in the logs.*

@@ -113,7 +113,8 @@ sensor:
 # midea_ir handles transmission: its frame layout and checksum are exactly the
 # protocol on this wire (pass 5 bytes, checksum is computed for you).
 # Reception is the custom lambda below — the built-in midea receiver decoder
-# does not lock onto the display board's signal (protocol.md, open question C).
+# does not lock onto the display board's signal — a polarity-convention
+# mismatch (see protocol.md, "Two transmitters, one wire").
 climate:
   - platform: midea_ir
     id: hp

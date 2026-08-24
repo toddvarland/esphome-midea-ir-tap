@@ -24,9 +24,10 @@ the **demodulated** frame to the control board. No 38 kHz carrier.
 | Repetition | frame repeated 2–3 times per key press, ~5.2 ms apart |
 
 > ⚠️ **The information is carried by the MARK length, not the space.** This is the
-> inverse of the usual IR convention (NEC, Midea over-the-air). It is probably why
-> ESPHome's built-in `midea` receiver decoder does not lock onto this signal — see
-> [open question C](#open-questions).
+> inverse of the usual IR convention (NEC, Midea over-the-air) — from the receiver's
+> point of view, because this wire idles high and pulses low. That polarity convention
+> is exactly why ESPHome's built-in `midea` receiver decoder does not lock onto this
+> signal ([measured and resolved](#two-transmitters-one-wire)).
 
 ## Frame format
 

@@ -106,9 +106,9 @@ button:
           transmitter_id: tx_ir
           code: [0xA1, 0xA0, 0x44, 0xFF, 0xFF]
 
-  # Protocol probe (open question D'): dry mode WITH fan bits set (high) —
-  # a combination the remote never emits. Does the unit ignore the fan field,
-  # or reject the frame? (A1.99.44.FF.FF -> checksum 0x43)
+  # Protocol probe demo: dry mode WITH fan bits set (high) — a combination
+  # the remote never emits. Verified on the reference unit: accepted, fan
+  # field silently overridden. (A1.99.44.FF.FF -> checksum 0x43)
   - platform: template
     name: "TX probe: dry + fan high (D')"
     icon: "mdi:test-tube"

@@ -116,9 +116,14 @@ après-midi. La boîte à outils, dans l'ordre d'utilisation :
 
 ## État et questions ouvertes
 
-En service quotidien sur une unité depuis août 2026. Trois questions de protocole
-restent ouvertes — suivies en issues, contributions bienvenues. Détails dans
-[docs/protocol.md](docs/protocol.md#open-questions).
+En service quotidien sur une unité depuis août 2026. **Toutes les questions de
+protocole sont résolues** : la trame d'état est entièrement cartographiée, les deux
+dialectes du fil sont mesurés, et l'injection Follow Me est validée de bout en bout
+(l'unité régule sur une température transmise — compresseur arrêté puis redémarré à la
+demande pendant la session de validation). Les issues fermées ([#1](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/1),
+[#2](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/2), [#3](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/3)) contiennent le dossier expérimental ; détails dans
+[docs/protocol.md](docs/protocol.md#open-questions). Les rapports d'autres unités
+restent bienvenus — cette partie-là ne ferme jamais.
 
 ## Crédits
 
