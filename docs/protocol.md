@@ -70,6 +70,11 @@ to change the fan speed from the remote in every mode:
 auto". Both display as AUTO on the remote, but they are distinct protocol states. A
 decoder should handle `0` as its own case, even if it maps both to the same UI value.
 
+Transmit-side probe (2026-08-23): a crafted dry-mode frame with fan bits set to high
+(`A1.99.44.FF.FF.43`) is **accepted** by the unit (beep, normal display, no error) —
+the fan audibly stayed soft, so the unit appears to silently override the fan field in
+locked modes rather than reject the frame. One observation.
+
 ### Byte 2 — setpoint and temperature scale
 
 For a long while this byte looked like "a nibble `4` plus the temperature". It is not a
@@ -180,10 +185,25 @@ The warm-up session, all checksums valid:
 | 16:27:39 | `A4.98.44.7F.13.5B` | periodic | 19 | 18 |
 | 16:30:56 | `A4.98.44.7F.14.5E` | periodic | 20 | 19 |
 
-What remains open in [#2](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/2): how the unit *consumes* the value — does it
-regulate on `b4` raw, `b4 − 1`, something else. That needs transmitting chosen values
-and watching the unit react, and it is the door to feeding the unit an external room
-sensor instead of its own drifting intake probe.
+### Injection validated (2026-08-23 evening)
+
+Transmitting Follow Me frames from the ESP32 works, and **the unit regulates on the
+injected temperature**. Live test, unit cooling at ~330 W (setpoint 22 °C, room ≈ 23):
+
+| Injected frame | Meaning | Unit reaction (power meter) |
+|---|---|---|
+| `A4.90.45.FF.12.97` | Follow Me on, "room = 18 °C" | Compressor **stopped within seconds** — 241 W → 12 W |
+| `A4.90.45.FF.1C.9F` | "room = 28 °C" | Compressor **restarted**, ramped to ~350 W |
+| `A4.90.45.3F.17.32` | Follow Me off, room ≈ 23 | Unit handed back to its own intake probe |
+
+Injection recipe: send an activation-style frame (`b3 = 0xFF`) carrying the current
+state in bytes 1–2 and the temperature in byte 4; refresh on your sensor's updates
+(the remote's own cadence is ~197 s); send `b3 = 0x3F` to hand control back. Note the
++1 relation between the wire value and the remote's displayed integer when choosing
+what to send.
+
+This is the payoff feature: the unit can regulate on any Home Assistant temperature
+sensor instead of its own intake probe, which drifts 2–3 °C while the compressor runs.
 
 ## Checksum
 
@@ -280,21 +300,33 @@ Ten days of history show the decoder cleanly recapturing the ESP's own transmiss
 (every HA-commanded change shows up as a decoded frame ~300 ms later).
 
 So the control board accepts **two dialects**, and my 60-line decoder reads both — while
-ESPHome's built-in `midea` receiver decoder reads neither of these captures. Current
-hypothesis: the display-board signal is standard Midea **with inverted polarity**, and my
-decoder is immune to the difference because it reads the info-carrying duration in both
-polarities. The full story, including the RS-485-transceiver accident that first hinted
-at this, is in [open question C](#open-questions) and
-[methodology](methodology.md#five-mistakes-i-made).
+ESPHome's built-in `midea` receiver decoder reads neither. Resolved 2026-08-23 by
+capturing both on the same wire, minutes apart (`dump: raw`):
+
+| Element (receiver's view) | Display board | `midea_ir` transmitter |
+|---|---|---|
+| Header | −4472 µs / +4350 µs | −4490 µs / +4470 µs |
+| Bit space (constant) | ~−608 µs | −569 µs |
+| Mark, bit 0 | ~+468 µs | +551 µs |
+| Mark, bit 1 | ~+1544 µs | +1671 µs |
+
+Same structure, same polarity, durations within 3–18 % — both fit easily inside the
+custom decoder's windows. The stock decoder's real problem is **polarity convention**:
+this wire idles high and pulses low, so a non-inverted `remote_receiver` yields
+space-first frames, while the stock `midea` protocol matcher requires mark-first.
+That is also why an RS-485 transceiver accidentally inserted in the probe path — which
+inverts — once made the stock decoder "work"
+([methodology, mistake 2](methodology.md#five-mistakes-i-made)). Untested corollary:
+`pin: inverted: true` plus `dump: all` should make `Received Midea:` appear.
 
 ## Open questions
 
-Tracked as GitHub issues — updated as tests land.
+All resolved as of 2026-08-23. The closed issues hold the full experimental record.
 
 | # | Question | Status |
 |---|---|---|
 | A | Byte 2 high bits | **Resolved** (bit 5 = °C/°F scale flag + 5-bit value; full °F map; ranges 17–30 °C / 62–86 °F) — [#1](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/1) closed |
-| B | Follow Me temperature encoding | **Encoding resolved** (b4 = displayed + 1 · status byte · ~197 s cadence); transmit-side validation remains — [#2](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/2) |
-| C | Display-board timings vs standard Midea; why the stock decoder fails RX | **Half-solved** (loopback + both-dialects proven; polarity hypothesis) — [#3](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/3) |
+| B | Follow Me temperature encoding | **Resolved** (b4 = displayed + 1 · status byte · ~197 s cadence · **injection validated: the unit regulates on the injected value**) — [#2](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/2) closed |
+| C | Display-board timings vs standard Midea; why the stock decoder fails RX | **Resolved** (both dialects measured on-wire; stock decoder fails on polarity convention, not timings) — [#3](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/3) |
 | D | Fan bits `0` vs `4` | **Resolved**: `0` = mode-locked auto (table above) |
 | D′ | Does the unit accept a dry-mode frame with nonzero fan bits? | Open, minor — will be tested alongside C |

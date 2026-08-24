@@ -113,16 +113,13 @@ toolkit, in the order you'll use it:
 
 ## Status & open questions
 
-Working daily on one unit since August 2026. The state frame is fully mapped; what
-remains is tracked as issues, contributions welcome:
-
-| Question | Status |
-|---|---|
-| Byte 2 high bits | [Resolved — #1](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/1): °C/°F scale flag, full byte mapped |
-| Follow Me temperature encoding | [Encoding resolved — #2](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/2) — transmit-side validation remains |
-| Display-board timings vs standard Midea | [Half-solved — #3](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/3) |
-
-Details in [docs/protocol.md](docs/protocol.md#open-questions).
+Working daily on one unit since August 2026. **Every protocol question is resolved**
+— the state frame is fully mapped, both wire dialects are measured, and Follow Me
+injection is validated end-to-end: the unit regulates on a temperature you transmit
+(compressor stopped and restarted on command during the validation session). The
+closed issues ([#1](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/1), [#2](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/2), [#3](https://github.com/lacroixdavid1/esphome-midea-ir-tap/issues/3)) hold the experimental record;
+details in [docs/protocol.md](docs/protocol.md#open-questions). Reports from other
+units remain very welcome — that part never closes.
 
 ## Credits
 
