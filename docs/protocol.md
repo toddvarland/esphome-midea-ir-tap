@@ -98,6 +98,11 @@ also why the field needed the extra bit: 25 Fahrenheit steps don't fit in four b
 remote's limits (17–30 °C = 62–86 °F) are the wire limits observed; `0x4E`/`0x4F`
 (31/32 °C) are never emitted and their acceptance by the unit is untested.
 
+> ⚠️ **Branch on bit 5, always.** A decoder that assumes Celsius reports a silently wrong
+> setpoint the moment someone switches the remote to °F — which takes nothing more than
+> holding both temperature arrows for 3 seconds. Measured: a 73 °F frame read as 28 °C
+> instead of 22.8 °C. See [the °C/°F trap](troubleshooting.md#the-cf-trap).
+
 Two special cases:
 
 - **Fan-only mode sends `b2 = 0x5E`**, a dummy outside both valid ranges — there is no

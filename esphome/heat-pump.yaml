@@ -214,10 +214,16 @@ remote_receiver:
           // remote temperature, one above the displayed integer (validated
           // against paired readings — protocol.md). Publish display-equivalent.
           if (o[0] == 0xA4) {
-            id(last_cmd).publish_state("Follow Me");
+            const char *fm;
+            switch (o[3]) {
+              case 0xFF: fm = "Follow Me (activated)"; break;
+              case 0x7F: fm = "Follow Me (periodic)"; break;
+              case 0x3F: fm = "Follow Me (deactivated)"; break;
+              default:   fm = "Follow Me"; break;
+            }
+            id(last_cmd).publish_state(fm);
             id(remote_temp).publish_state(o[4] - 1);
-            ESP_LOGI("mid", "  -> Follow Me: status=0x%02X, temp=%d (wire %d)",
-                     o[3], o[4] - 1, o[4]);
+            ESP_LOGI("mid", "  -> %s, temp=%d (wire %d)", fm, o[4] - 1, o[4]);
             return;
           }
 

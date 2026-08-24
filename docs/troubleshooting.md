@@ -26,6 +26,55 @@ it cost me more time than any other mistake.
 | `current_temperature` empty in HA | HA subscription not established after flashing | Restart the ESP32 once after the first flash |
 | It worked, then stopped after a config change | A wire moved — it was never the software | Finger test first, then check contacts. See [the Dupont trap](#the-dupont-trap) |
 | Log storm of tiny durations (`L1`, `H2`, `L5`) | Probe wire acting as an antenna, or dying contact | Shorten the wire, twist it with ground, reseat the contact |
+| Setpoint in HA suddenly wrong by several degrees | The remote got switched to °F and your decoder ignores the scale bit | See [the °C/°F trap](#the-cf-trap) |
+| Build fails with `undefined reference to esphome::api::get_execute_arg_value` | You added (or removed) an `api: actions:` block on top of an existing build | Clean the build files, then install again — see [stale build artifacts](#stale-build-artifacts) |
+
+## Stale build artifacts
+
+Adding or removing an `api: actions:` block — for example when you add the
+`transmit_frame` action — makes the link step fail on an existing build tree:
+
+```
+undefined reference to `esphome::api::get_execute_arg_value<long>'
+undefined reference to `esphome::api::to_service_arg_type<long>'
+*** [.pioenvs/…/firmware.elf] Error 1
+```
+
+Nothing is wrong with your YAML. The API service template instantiations were generated
+before the action existed, and the incremental build reuses them. Hit it three times on
+ESPHome 2026.6.2 (once on a laptop, twice on a dashboard), and the fix is the same every
+time:
+
+- **Dashboard:** device menu → *Clean build files*, then *Install* again.
+- **CLI:** `esphome clean your-config.yaml && esphome run your-config.yaml`
+
+Budget for it: the next build is a full rebuild, ~5 minutes instead of ~1.
+
+## The °C/°F trap
+
+Midea remotes switch between Celsius and Fahrenheit by **holding both temperature
+arrows for 3 seconds** — an easy accidental keypress, and one you may well trigger
+yourself while probing buttons.
+
+When that happens, byte 2 changes meaning: bit 5 becomes 1 and the low bits count from
+62 °F instead of 17 °C ([protocol.md](protocol.md#byte-2--setpoint-and-temperature-scale)).
+A decoder that just does `17 + (b2 & 0x0F)` then reports a setpoint that is silently
+wrong — measured on my unit: a 73 °F frame decoded as **28 °C instead of 22.8 °C**.
+
+Why it is worse than a display glitch: if you feed that value back into Home Assistant
+automations that capture and later restore the setpoint, the bad number is stored and
+replayed to the unit. I shipped that bug for a while without noticing, precisely because
+everything looks normal until someone touches the toggle.
+
+Fix: branch on bit 5, as the published config does.
+
+```cpp
+if (o[2] & 0x20) {                                   // Fahrenheit
+  c->target_temperature = ((62 + (o[2] & 0x1F)) - 32.0f) / 1.8f;
+} else {                                             // Celsius
+  c->target_temperature = 17 + (o[2] & 0x0F);
+}
+```
 
 ## The Dupont trap
 
