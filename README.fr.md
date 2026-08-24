@@ -131,7 +131,7 @@ restent bienvenus — cette partie-là ne ferme jamais.
   [« Midea A/C via local XYE »](https://community.home-assistant.io/t/midea-a-c-via-local-xye/857679)
 - [HomeOps/ESPHome-Midea-XYE](https://github.com/HomeOps/ESPHome-Midea-XYE) et
   [codeberg.org/xye/xye](https://codeberg.org/xye/xye)
-- Le composant [`midea_ir`](https://esphome.io/components/climate/midea_ir.html)
+- Le composant [`midea_ir`](https://esphome.io/components/climate/climate_ir/#midea_ir)
   d'ESPHome (dudanov) — dont le format de trame s'est avéré être exactement le dialecte
   de ce fil
 
@@ -139,9 +139,9 @@ restent bienvenus — cette partie-là ne ferme jamais.
 
 - Manuel d'installation Lennox **507545-06** (MLA/MPA/MPB et MWMA/MWMB)
 - Manuel du contrôleur filaire Lennox **M0STAT64Q** — 507644-02 / 507644-03
-- ESPHome : [`remote_receiver`](https://esphome.io/components/remote_receiver.html),
-  [`remote_transmitter`](https://esphome.io/components/remote_transmitter.html),
-  [`climate/midea_ir`](https://esphome.io/components/climate/midea_ir.html)
+- ESPHome : [`remote_receiver`](https://esphome.io/components/remote_receiver/),
+  [`remote_transmitter`](https://esphome.io/components/remote_transmitter/),
+  [`climate/midea_ir`](https://esphome.io/components/climate/climate_ir/#midea_ir)
 
 ## Licence
 

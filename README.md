@@ -127,16 +127,16 @@ units remain very welcome — that part never closes.
   Home Assistant thread — the map of what XYE can and cannot do
 - [HomeOps/ESPHome-Midea-XYE](https://github.com/HomeOps/ESPHome-Midea-XYE) and
   [codeberg.org/xye/xye](https://codeberg.org/xye/xye) — XYE protocol groundwork
-- ESPHome's [`midea_ir`](https://esphome.io/components/climate/midea_ir.html) component
+- ESPHome's [`midea_ir`](https://esphome.io/components/climate/climate_ir/#midea_ir) component
   (dudanov) — whose frame layout turned out to be exactly this wire's dialect
 
 ## References
 
 - Lennox installation manual **507545-06** (MLA/MPA/MPB and MWMA/MWMB)
 - Lennox wired-controller manual **M0STAT64Q** — 507644-02 / 507644-03
-- ESPHome: [`remote_receiver`](https://esphome.io/components/remote_receiver.html),
-  [`remote_transmitter`](https://esphome.io/components/remote_transmitter.html),
-  [`climate/midea_ir`](https://esphome.io/components/climate/midea_ir.html)
+- ESPHome: [`remote_receiver`](https://esphome.io/components/remote_receiver/),
+  [`remote_transmitter`](https://esphome.io/components/remote_transmitter/),
+  [`climate/midea_ir`](https://esphome.io/components/climate/climate_ir/#midea_ir)
 
 ## License
 
