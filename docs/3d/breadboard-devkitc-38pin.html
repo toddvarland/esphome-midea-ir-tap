@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CN301 Tap Breadboard 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: a bench viewer. Short header, a wide 3D stage with view buttons, then pin map and connection tables. */
+:root {
+  --bg: #f4f6f7;
+  --surface: #ffffff;
+  --stage: #e7ebee;
+  --fg: #1a2127;
+  --muted: #5b6670;
+  --rule: #d5dbe0;
+  --accent: #c2621a;
+  --chip: rgba(255,255,255,.92);
+  --hi: #fff1e3;
+  --f-display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --f-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11161a; --surface: #182026; --stage: #1c252c; --fg: #e4e9ec; --muted: #9aa6af; --rule: #2c3740;
+    --accent: #f39a4c; --chip: rgba(20,27,32,.9); --hi: #33241a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11161a; --surface: #182026; --stage: #1c252c; --fg: #e4e9ec; --muted: #9aa6af; --rule: #2c3740;
+  --accent: #f39a4c; --chip: rgba(20,27,32,.9); --hi: #33241a; color-scheme: dark;
+}
+body {
+  margin: 0;
+  background: var(--bg); color: var(--fg);
+  font-family: var(--f-body); font-size: 15px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 32px 56px;
+}
+.col { max-width: 72ch; margin-inline: auto; }
+.wide { max-width: 1240px; margin-inline: auto; }
+.eyebrow { font-family: var(--f-mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+h1 { font-family: var(--f-display); font-weight: 600; font-size: clamp(26px, 4vw, 36px); line-height: 1.15; margin: 0 0 12px; text-wrap: balance; }
+h2 { font-family: var(--f-display); font-weight: 600; font-size: 20px; margin: 36px 0 12px; }
+p { margin: 0 0 12px; }
+a { color: var(--accent); }
+.lede { font-size: 17px; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 24px 0 10px; }
+.tools .grp { display: flex; gap: 4px; flex-wrap: wrap; }
+.tools .hint { margin-left: auto; font-size: 13px; color: var(--muted); }
+button {
+  font: 500 13px var(--f-body); color: var(--fg); background: var(--surface);
+  border: 1px solid var(--rule); border-radius: 6px; padding: 6px 12px; cursor: pointer;
+}
+button:hover { border-color: var(--muted); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.stage { position: relative; height: clamp(380px, 62vw, 700px); background: var(--stage); border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; touch-action: none; }
+.stage canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+.stage canvas:active { cursor: grabbing; }
+#ov { position: absolute; inset: 0; pointer-events: none; }
+#ov svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tag {
+  position: absolute; left: 0; top: 0; white-space: nowrap;
+  font: 500 12.5px var(--f-body); color: var(--fg); background: var(--chip);
+  border: 1px solid var(--rule); border-left: 4px solid var(--c, var(--muted));
+  border-radius: 5px; padding: 3px 8px; box-shadow: 0 1px 3px rgba(0,0,0,.12);
+}
+.tag small { color: var(--muted); font-size: 11.5px; margin-left: 4px; }
+.tag .bands { display: inline-flex; gap: 2px; margin-left: 6px; vertical-align: -2px; padding: 2px 4px; background: #d8c08e; border-radius: 6px; }
+.bd { display: inline-block; width: 6px; height: 12px; border-radius: 1px; }
+.bandrow { display: inline-flex; gap: 3px; padding: 3px 6px; background: #d8c08e; border-radius: 8px; vertical-align: middle; margin-right: 8px; }
+.bandrow .bd { width: 8px; height: 16px; }
+.stage.nolabels #ov { display: none; }
+.fallback { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--muted); }
+.cap { font-size: 13px; color: var(--muted); margin-top: 8px; max-width: 80ch; }
+.tbl { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-weight: 600; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+code { font-family: var(--f-mono); font-size: 13px; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; border: 1px solid rgba(0,0,0,.25); }
+.pins { font-family: var(--f-mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+.pins th, .pins td { padding: 5px 6px; text-align: center; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+.pins th:first-child, .pins td:first-child { text-align: left; color: var(--muted); }
+.pins td.on { background: var(--hi); font-weight: 600; }
+.src { font-size: 13px; color: var(--muted); margin-top: 36px; border-top: 1px solid var(--rule); padding-top: 12px; }
+@media (max-width: 640px) { .tools .hint { margin-left: 0; width: 100%; } }
+.capture header, .capture main, .capture .tools, .capture .cap { display: none; }
+.capture body, body.capture { padding: 0; }
+.capture .stage { height: 100vh; border: 0; border-radius: 0; }
+.capture .wide { max-width: none; }
+</style>
+</head>
+<body>
+
+<header class="col">
+  <p class="eyebrow">esphome-midea-ir-tap · bench layout · ESP32-DevKitC, 38-pin</p>
+  <h1>Breadboard layout for the CN301 tap</h1>
+  <p class="lede">A rotatable model of the tap on a 38-pin ESP32-DevKitC (ESP-WROOM-32), sitting in rows a and i across columns 30–12 of a 30-column half-size breadboard.</p>
+  <p>The circuit is the same: wire 2 (REC) feeds IO16 through 10&nbsp;kΩ and IO17 through 220&nbsp;Ω, and wire 5 goes to ground. The circuit is the one in <a href="../wiring.md">docs/wiring.md</a>. On this board IO16, IO17 and GND sit on the front row at columns 23, 22 and 12, so the jumpers start in row j. The resistors go in columns 1–8, clear of the antenna. Clone boards differ: check the silkscreen on yours before wiring.</p>
+</header>
+
+<section class="wide">
+  <div class="tools">
+    <div class="grp" role="group" aria-label="Camera view">
+      <button type="button" id="v-photo" data-view="photo" aria-pressed="false">Like the photo</button>
+      <button type="button" id="v-iso" data-view="iso" aria-pressed="true">Isometric</button>
+      <button type="button" id="v-front" data-view="front" aria-pressed="false">Front</button>
+      <button type="button" id="v-end" data-view="end" aria-pressed="false">USB end</button>
+      <button type="button" id="v-low" data-view="low" aria-pressed="false">Low, from the cable</button>
+    </div>
+    <div class="grp">
+      <button type="button" id="t-labels" aria-pressed="true">Labels</button>
+      <button type="button" id="t-spin" aria-pressed="false">Spin</button>
+    </div>
+    <span class="hint">Drag to rotate · scroll or pinch to zoom · right-drag or two fingers to pan</span>
+  </div>
+  <div class="stage" id="stage">
+    <div id="ov"><svg aria-hidden="true"></svg></div>
+  </div>
+  <p class="cap">Columns are numbered as printed on the breadboard drawn here: 1 on the right, 30 on the left. Rows a–e at the back, f–j at the front. Wire colours are for this drawing only.</p>
+</section>
+
+<main class="col">
+  <h2>Connections</h2>
+  <div class="tbl">
+  <table>
+    <thead><tr><th>Signal</th><th>From</th><th>Through</th><th>To</th></tr></thead>
+    <tbody>
+      <tr><td><span class="sw" style="background:#f28c28"></span>REC</td><td>Extension wire 2</td><td>Tap wire</td><td>Hole <code>4j</code>. Column 4, rows f–j, is the REC node.</td></tr>
+      <tr><td><span class="sw" style="background:#2e9e5b"></span>Read</td><td>Hole <code>4g</code></td><td>10 kΩ to <code>8g</code>, jumper from <code>8i</code></td><td>IO16, hole <code>23j</code></td></tr>
+      <tr><td><span class="sw" style="background:#1f5fd6"></span>Send</td><td>Hole <code>4f</code></td><td>220 Ω across the centre gap to <code>4c</code>, jumper from <code>4b</code></td><td>IO17, hole <code>22j</code></td></tr>
+      <tr><td><span class="sw" style="background:#232323"></span>Ground</td><td>ESP32 GND, hole <code>12j</code></td><td>Jumper</td><td>Bottom − rail, the outer blue strip</td></tr>
+      <tr><td><span class="sw" style="background:#232323"></span>Ground</td><td>Extension wire 5</td><td>Tap wire</td><td>Bottom − rail</td></tr>
+      <tr><td>Power</td><td>USB 5 V supply</td><td>Micro-USB</td><td>ESP32 only. The 5V and 3V3 pins and wires 1, 3, 4 stay unconnected.</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2>Resistor colour bands</h2>
+  <p>Both are ¼ W, 5 % resistors with four bands. Hold the gold band on the right and read from the left. Direction doesn't matter electrically; the model draws the 10 kΩ with its gold band at the column 4 end, and the 220 Ω with its gold band at row f.</p>
+  <div class="tbl">
+  <table>
+    <thead><tr><th>Resistor</th><th>Bands</th><th>Reads as</th><th>Holes</th></tr></thead>
+    <tbody>
+      <tr><td>10 kΩ, read leg</td><td><span class="bandrow"><i class="bd" style="background:#6b3d17"></i><i class="bd" style="background:#151515"></i><i class="bd" style="background:#ef8a17"></i><i class="bd" style="background:#c9a33a"></i></span>brown · black · orange · gold</td><td>1, 0, × 1 000 = 10 000 Ω, ±5 %</td><td><code>8g</code> to <code>4g</code></td></tr>
+      <tr><td>220 Ω, send leg</td><td><span class="bandrow"><i class="bd" style="background:#d22b2b"></i><i class="bd" style="background:#d22b2b"></i><i class="bd" style="background:#6b3d17"></i><i class="bd" style="background:#c9a33a"></i></span>red · red · brown · gold</td><td>2, 2, × 10 = 220 Ω, ±5 %</td><td><code>4c</code> to <code>4f</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Kits often hold 1 % resistors with five bands instead: 10 kΩ is brown · black · black · red · brown, and 220 Ω is red · red · black · black · brown. If the colours are hard to tell apart, check with the meter before fitting: 9.5–10.5 kΩ and 209–231 Ω are in tolerance.</p>
+
+  <h2>Pin map as it sits on your breadboard</h2>
+  <p>Read from the silkscreen of the board drawn here. Highlighted pins are the ones this tap uses.</p>
+  <div class="tbl">
+    <table class="pins" id="pinmap"></table>
+  </div>
+
+  <h2>How this differs from the DevKit v1 in docs/wiring.md</h2>
+  <ul>
+    <li>The DevKit v1 has 30 pins. The DevKitC has 38, and its pin names read IO16 and IO17 instead of D16 and D17. In ESPHome they are still GPIO16 and GPIO17, so no config change is needed.</li>
+    <li>The DevKitC spans rows a to i, so row j at the front is the only free row beside it. Every jumper to the ESP32 starts in row j.</li>
+    <li>The antenna end overhangs columns 9–11, so the resistors sit in columns 1–8.</li>
+    <li>On the breadboard drawn here the bottom rails have + on the inner strip and − on the outer strip; check yours. Ground goes to the outer, blue one.</li>
+    <li>GPIO16 and GPIO17 are free on an ESP-WROOM-32. On a WROVER module they would be taken by the PSRAM.</li>
+  </ul>
+
+  <p class="src">Pin positions are read from a 38-pin ESP32-DevKitC with an ESP-WROOM-32. Resistor values, GPIO choice and the checks come from <a href="../wiring.md">docs/wiring.md</a>. The 3D view loads three.js 0.128.0 from jsDelivr, so it needs an internet connection.</p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function () {
+  if (location.hash === '#capture') document.documentElement.classList.add('capture');
+  /* ---------- pin map (from the photo) ---------- */
+  const TOP = ['5V', 'CMD', 'SD3', 'SD2', 'IO13', 'GND', 'IO12', 'IO14', 'IO27', 'IO26', 'IO25', 'IO33', 'IO32', 'IO35', 'IO34', 'SVN', 'SVP', 'EN', '3V3'];        // row a, columns 30 → 12
+  const BOT = ['CLK', 'SD0', 'SD1', 'IO15', 'IO2', 'IO0', 'IO4', 'IO16', 'IO17', 'IO5', 'IO18', 'IO19', 'GND', 'IO21', 'RXD0', 'TXD0', 'IO22', 'IO23', 'GND']; // row i, columns 30 → 12
+  const HOT = { 23: 'IO16', 22: 'IO17', 12: 'GND' };
+  (function table() {
+    const t = document.getElementById('pinmap');
+    let h = '<thead><tr><th>Column</th>';
+    for (let c = 30; c >= 12; c--) h += `<th>${c}</th>`;
+    h += '</tr></thead><tbody><tr><td>Row a</td>';
+    TOP.forEach(n => h += `<td>${n}</td>`);
+    h += '</tr><tr><td>Row i</td>';
+    BOT.forEach((n, i) => { const c = 30 - i; h += `<td class="${HOT[c] ? 'on' : ''}">${n}</td>`; });
+    t.innerHTML = h + '</tr></tbody>';
+  })();
+
+  const stage = document.getElementById('stage');
+  const ovSvg = document.querySelector('#ov svg');
+  const ov = document.getElementById('ov');
+  function fail(msg) { const d = document.createElement('div'); d.className = 'fallback'; d.textContent = msg; stage.appendChild(d); }
+  if (!window.THREE || !THREE.OrbitControls) { fail('The 3D viewer could not load. The tables below give the same layout.'); return; }
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ antialias: true }); }
+  catch (e) { fail('This browser has 3D graphics turned off. The tables below give the same layout.'); return; }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  stage.insertBefore(renderer.domElement, ov);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(32, 1, 0.5, 600);
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.dampingFactor = 0.08;
+  controls.minDistance = 10; controls.maxDistance = 170;
+  controls.maxPolarAngle = Math.PI * 0.49;
+  controls.autoRotateSpeed = 1.2;
+
+  /* world: x runs left→right on the photo (column n sits at x = 31 − n), y toward the front (row a = 0 … j = 11), z up; 1 unit = 2.54 mm */
+  const COL = n => 31 - n;
+  const CX = 15.5, CY = 10;
+  const W = (x, y, z) => new THREE.Vector3(x - CX, z, y - CY);
+  const ANISO = renderer.capabilities.getMaxAnisotropy();
+  const mat = (color, o) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.72, metalness: 0 }, o || {}));
+  function box(x0, x1, y0, y1, z0, z1, m) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, z1 - z0, y1 - y0), typeof m === 'string' ? mat(m) : m);
+    mesh.position.copy(W((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)); scene.add(mesh); return mesh;
+  }
+  function texPlane(x0, x1, y0, y1, z, px, draw) {
+    const cv = document.createElement('canvas');
+    cv.width = Math.round((x1 - x0) * px); cv.height = Math.round((y1 - y0) * px);
+    const g = cv.getContext('2d');
+    draw(g, x => (x - x0) * px, y => (y - y0) * px, px);
+    const t = new THREE.CanvasTexture(cv); t.anisotropy = ANISO;
+    const geo = new THREE.PlaneGeometry(x1 - x0, y1 - y0); geo.rotateX(-Math.PI / 2);
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 }));
+    mesh.position.copy(W((x0 + x1) / 2, (y0 + y1) / 2, z + 0.003)); scene.add(mesh); return mesh;
+  }
+  function tube(a, c1, c2, b, r, color) {
+    const curve = new THREE.CubicBezierCurve3(W(...a), W(...c1), W(...c2), W(...b));
+    const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, r, 12, false), mat(color, { roughness: 0.5 })); scene.add(m); return m;
+  }
+  function seg(a, b, r, color, o) {   // straight cylinder between two world points
+    const A = W(...a), B = W(...b), d = new THREE.Vector3().subVectors(B, A);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 24), mat(color, o));
+    m.position.copy(A).addScaledVector(d, 0.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize());
+    scene.add(m); return m;
+  }
+  const post = (x, y, z0, z1, r, color) => seg([x, y, z0], [x, y, z1], r, color, { metalness: 0.6, roughness: 0.35 });
+
+  const ROW = { a: 0, b: 1, c: 2, d: 3, e: 4, f: 7, g: 8, h: 9, i: 10, j: 11 };
+  const H = (n, r) => [COL(n), ROW[r]];               // hole → world x, y
+  const REC = '#f28c28', G16 = '#2e9e5b', G17 = '#1f5fd6', GND = '#2a2a2a', PASS = '#a3a7ab';
+  const RAIL = { topPlus: -3.5, topMinus: -2.5, botPlus: 13.5, botMinus: 14.5 };
+  const railX = n => COL(n);                            // rail holes line up with columns
+  const USED = [[...H(4, 'j'), REC], [...H(4, 'g'), REC], [...H(4, 'f'), REC], [...H(8, 'g'), G16], [...H(8, 'i'), G16], [...H(4, 'c'), G17], [...H(4, 'b'), G17],
+    [...H(23, 'j'), G16], [...H(22, 'j'), G17], [...H(12, 'j'), GND], [railX(11), RAIL.botMinus, GND], [railX(6), RAIL.botMinus, GND]];
+
+  /* ---------- lights and bench ---------- */
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x7d8590, 0.9));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.75); sun.position.set(20, 50, 35); scene.add(sun);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.25); fill.position.set(-30, 20, -20); scene.add(fill);
+  const benchMat = new THREE.MeshStandardMaterial({ color: 0x6b4a3a, roughness: 0.9 });
+  const bench = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), benchMat);
+  bench.position.y = -1.01; scene.add(bench);
+
+  /* ---------- breadboard ---------- */
+  box(-0.6, 31.6, -4.7, 15.7, -1, 0, '#e4e2da');
+  texPlane(-0.6, 31.6, -4.7, 15.7, 0, 44, (g, X, Y, px) => {
+    g.fillStyle = '#f4f3ee'; g.fillRect(0, 0, g.canvas.width, g.canvas.height);
+    g.fillStyle = '#d7d5cd'; g.fillRect(X(0.4), Y(5.15), X(30.6) - X(0.4), Y(5.85) - Y(5.15));
+    [[-4.15, '#e0457b'], [-1.85, '#3a9fd8'], [12.9, '#e0457b'], [15.15, '#3a9fd8']].forEach(([y, c]) => { g.fillStyle = c; g.fillRect(X(0.8), Y(y) - 2, X(30.8) - X(0.8), 4); });
+    const hole = (x, y) => { const s = 0.42 * px; g.fillStyle = '#4c5054'; g.fillRect(X(x) - s / 2, Y(y) - s / 2, s, s); };
+    for (let n = 1; n <= 30; n++) for (const r in ROW) hole(COL(n), ROW[r]);
+    for (let n = 2; n <= 30; n++) if ((n - 2) % 6 !== 5) Object.values(RAIL).forEach(y => hole(railX(n), y));
+    g.fillStyle = '#7e8287'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `500 ${0.55 * px}px Inter, sans-serif`;
+    for (let n = 1; n <= 30; n++) { g.fillText(n, X(COL(n)), Y(-1.05)); g.fillText(n, X(COL(n)), Y(12.05)); }
+    for (const r in ROW) { g.fillText(r, X(31.05), Y(ROW[r])); g.fillText(r, X(-0.05), Y(ROW[r])); }
+    g.font = `700 ${0.8 * px}px Inter, sans-serif`;
+    [['+', RAIL.topPlus, '#e0457b'], ['−', RAIL.topMinus, '#3a9fd8'], ['+', RAIL.botPlus, '#e0457b'], ['−', RAIL.botMinus, '#3a9fd8']].forEach(([s, y, c]) => { g.fillStyle = c; g.fillText(s, X(0.1), Y(y)); g.fillText(s, X(31.1), Y(y)); });
+    USED.forEach(([x, y, c]) => { const s = 0.68 * px; g.strokeStyle = c; g.lineWidth = 0.12 * px; g.strokeRect(X(x) - s / 2, Y(y) - s / 2, s, s); });
+  });
+
+  /* ---------- ESP32-DevKitC, 38-pin: pins in rows a and i, columns 30–12 ---------- */
+  const black = mat('#1b1b1d');
+  box(0.5, 19.5, -0.5, 0.5, 0, 1, black);
+  box(0.5, 19.5, 9.5, 10.5, 0, 1, black);
+  for (let n = 30; n >= 12; n--) [0, 10].forEach(y => post(COL(n), y, -0.6, 1.6, 0.09, '#c9c9c9'));
+  box(0.2, 19.8, -0.55, 10.55, 1, 1.35, '#121314');
+  texPlane(0.2, 19.8, -0.55, 10.55, 1.35, 64, (g, X, Y, px) => {
+    g.fillStyle = '#151617'; g.fillRect(0, 0, g.canvas.width, g.canvas.height);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (let i = 0; i < 19; i++) {
+      const n = 30 - i, x = COL(n);
+      [[0, TOP[i], false], [10, BOT[i], true]].forEach(([y, name, front]) => {
+        const hot = front && HOT[n];
+        const col = hot ? (n === 23 ? G16 : n === 22 ? G17 : '#f2f2f2') : '#cfcfcf';
+        g.fillStyle = hot ? col : '#b9b9b9'; g.beginPath(); g.arc(X(x), Y(y), 0.32 * px, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#151617'; g.beginPath(); g.arc(X(x), Y(y), 0.12 * px, 0, Math.PI * 2); g.fill();
+        g.font = `${hot ? 700 : 500} ${0.3 * px}px Inter, sans-serif`;
+        g.fillStyle = hot ? col : '#e8e8e8';
+        g.fillText(name, X(x), Y(front ? 9.35 : 0.65));
+      });
+    }
+    g.fillStyle = '#e8e8e8'; g.font = `500 ${0.3 * px}px Inter, sans-serif`;
+    g.fillText('EN', X(1.0), Y(2.6)); g.fillText('Boot', X(1.0), Y(7.5));
+  });
+  box(1.3, 2.6, 1.0, 2.2, 1.35, 1.8, '#c8c8c8'); post(1.95, 1.6, 1.8, 2.05, 0.35, '#222');
+  box(1.3, 2.6, 7.9, 9.1, 1.35, 1.8, '#c8c8c8'); post(1.95, 8.5, 1.8, 2.05, 0.35, '#222');
+  box(-0.5, 1.7, 4.1, 5.9, 1.35, 1.95, mat('#c9ccd1', { metalness: 0.7, roughness: 0.3 }));   // micro-USB
+  box(3.9, 6.3, 3.9, 6.1, 1.35, 1.6, '#1f1f21');                                               // USB-serial chip
+  box(7.2, 9.6, 3.6, 6.0, 1.35, 1.75, '#1f1f21'); box(9.6, 10.1, 4.2, 5.4, 1.35, 1.5, '#b9b9b9'); // regulator
+  box(12.0, 22.6, 0.8, 8.4, 1.35, 1.6, '#17181a');                                             // module PCB, antenna overhangs
+  texPlane(12.0, 22.6, 0.8, 8.4, 1.6, 48, (g, X, Y, px) => {
+    g.fillStyle = '#17181a'; g.fillRect(0, 0, g.canvas.width, g.canvas.height);
+    g.strokeStyle = '#3b3c3f'; g.lineWidth = 0.1 * px; g.beginPath();
+    for (let k = 0; k <= 6; k++) { const y = Y(1.6 + k * 1.0); g.lineTo(X(k % 2 ? 22.1 : 20.4), y); g.lineTo(X(k % 2 ? 20.4 : 22.1), y); }
+    g.stroke();
+  });
+  box(12.3, 19.6, 1.1, 8.1, 1.6, 2.45, mat('#c4c8ce', { metalness: 0.75, roughness: 0.32 }));
+  texPlane(12.3, 19.6, 1.1, 8.1, 2.45, 48, (g, X, Y, px) => {
+    g.fillStyle = '#cdd1d6'; g.fillRect(0, 0, g.canvas.width, g.canvas.height);
+    g.fillStyle = '#5a6068'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `700 ${0.62 * px}px JetBrains Mono, monospace`; g.fillText('ESP-WROOM-32', X(16), Y(4.6));
+  });
+  tube([-0.5, 5.0, 1.65], [-3.5, 5.0, 1.65], [-5, 5.0, -0.75], [-11, 5.0, -0.75], 0.32, '#50555b');   // USB cable
+
+  /* ---------- resistors ---------- */
+  function resistor(A, B, bands) {
+    const h = 0.75, [xa, ya] = A, [xb, yb] = B;
+    post(xa, ya, -0.5, h, 0.06, '#b7bcc2'); post(xb, yb, -0.5, h, 0.06, '#b7bcc2');
+    seg([xa, ya, h], [xb, yb, h], 0.06, '#b7bcc2', { metalness: 0.6, roughness: 0.35 });
+    const L = Math.hypot(xb - xa, yb - ya), ux = (xb - xa) / L, uy = (yb - ya) / L;
+    const at = t => [xa + ux * t, ya + uy * t, h];
+    const t0 = 0.95, t1 = L - 0.95;
+    seg(at(t0), at(t1), 0.4, '#d8c08e');
+    [t0, t1].forEach(t => { const s = new THREE.Mesh(new THREE.SphereGeometry(0.43, 20, 14), mat('#d8c08e')); s.position.copy(W(...at(t))); scene.add(s); });
+    [0.1, 0.3, 0.5, 0.85].forEach((f, i) => { const t = t0 + f * (t1 - t0); seg(at(t - 0.1), at(t + 0.1), 0.425, bands[i]); });
+  }
+  resistor(H(8, 'g'), H(4, 'g'), ['#6b3d17', '#151515', '#ef8a17', '#c9a33a']);   // 10 kΩ, read leg
+  resistor(H(4, 'c'), H(4, 'f'), ['#d22b2b', '#d22b2b', '#6b3d17', '#c9a33a']);   // 220 Ω, send leg, across the centre gap
+
+  /* ---------- jumpers ---------- */
+  const jumper = (a, b, h, c) => {
+    tube([a[0], a[1], 0], [a[0], a[1], h], [b[0], b[1], h], [b[0], b[1], 0], 0.17, c);
+    [a, b].forEach(([x, y]) => post(x, y, -0.5, 0.15, 0.08, '#b7bcc2'));
+  };
+  jumper(H(12, 'j'), [railX(11), RAIL.botMinus], 1.3, GND);
+  jumper(H(23, 'j'), H(8, 'i'), 2.0, G16);
+  jumper(H(22, 'j'), H(4, 'b'), 3.6, G17);
+
+  /* ---------- extension cable on the bench ---------- */
+  const ZW = -0.62, X0 = 4, X1 = 31;
+  const shell = mat('#efece2');
+  box(X0 - 2, X0, 20.3, 25.7, -1, -0.15, shell);
+  box(X1, X1 + 2, 20.3, 25.7, -1, -0.15, shell);
+  [PASS, REC, PASS, PASS, GND].forEach((c, i) => seg([X0, 21 + i, ZW], [X1, 21 + i, ZW], 0.3, c, { roughness: 0.5 }));
+  const pin1 = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.5, 3), mat('#6d6a60')); pin1.position.copy(W(X0 - 1, 21, -0.1)); scene.add(pin1);
+  const [rx, ry] = H(4, 'j');
+  tube([rx, 22, ZW], [rx, 18, 4.2], [rx, ry, 4.2], [rx, ry, 0], 0.17, REC);
+  post(rx, ry, -0.5, 0.15, 0.08, '#b7bcc2');
+  const gx = railX(6);
+  tube([gx, 25, ZW], [gx, 20, 4.4], [gx, RAIL.botMinus, 4.0], [gx, RAIL.botMinus, 0], 0.17, GND);
+  post(gx, RAIL.botMinus, -0.5, 0.15, 0.08, '#b7bcc2');
+  [[rx, 22], [gx, 25]].forEach(([x, y]) => { const s = new THREE.Mesh(new THREE.SphereGeometry(0.5, 20, 14), mat('#c7cbd0', { metalness: 0.7, roughness: 0.3 })); s.position.copy(W(x, y, ZW)); scene.add(s); });
+  function arrow(x0, x1, y, z) {
+    const dir = Math.sign(x1 - x0);
+    const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints([W(x0, y, z), W(x1 - dir * 0.6, y, z)]), new THREE.LineDashedMaterial({ color: 0x8a949c, dashSize: 0.6, gapSize: 0.4 }));
+    ln.computeLineDistances(); scene.add(ln);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.8, 16), mat('#8a949c'));
+    cone.rotation.z = -dir * Math.PI / 2; cone.position.copy(W(x1 - dir * 0.4, y, z)); scene.add(cone);
+  }
+  arrow(X0 - 2.2, X0 - 6.5, 23, -0.55); arrow(X1 + 2.2, X1 + 6.5, 23, -0.55);
+
+  /* ---------- labels ---------- */
+  const LABELS = [
+    { t: 'USB 5 V', s: 'micro-USB', at: [-1.2, 5.0, 1.65], dx: -40, dy: -46 },
+    { t: 'IO16', s: 'GPIO16 · read · 23j', at: [...H(23, 'j'), 0.2], dx: -60, dy: 56, c: G16 },
+    { t: 'IO17', s: 'GPIO17 · send · 22j', at: [...H(22, 'j'), 0.2], dx: 24, dy: 64, c: G17 },
+    { t: 'GND', s: '12j → − rail', at: [...H(12, 'j'), 0.2], dx: 30, dy: 24, c: GND },
+    { t: '10 kΩ', s: 'brown · black · orange · gold', b: ['#6b3d17', '#151515', '#ef8a17', '#c9a33a'], at: [COL(6), ROW.g, 1.2], dx: 30, dy: -40, c: G16 },
+    { t: '220 Ω', s: 'red · red · brown · gold', b: ['#d22b2b', '#d22b2b', '#6b3d17', '#c9a33a'], at: [COL(4), 4.5, 1.2], dx: 40, dy: -60, c: G17 },
+    { t: 'REC node', s: 'column 4, rows f–j', at: [...H(4, 'j'), 0.2], dx: 60, dy: 10, c: REC },
+    { t: '− rail', s: 'outer, blue', at: [railX(3), RAIL.botMinus, 0.1], dx: 50, dy: 30, c: GND },
+    { t: 'Antenna', s: 'keep columns 9–11 clear', at: [21.5, 4.5, 1.7], dx: 20, dy: -70 },
+    { t: 'Wire 2 tap', s: 'REC', at: [rx, 22, -0.2], dx: 40, dy: 40, c: REC },
+    { t: 'Wire 5 tap', s: 'GND', at: [gx, 25, -0.2], dx: -30, dy: 50, c: GND },
+    { t: 'Wires 1, 3, 4', s: 'pass through', at: [10, 21, -0.3], dx: -60, dy: 56, c: PASS },
+    { t: 'To CN301', s: 'display board', at: [X0 - 6.6, 23, -0.55], dx: -50, dy: 44 },
+    { t: 'Original cable', s: 'to control board', at: [X1 + 6.6, 23, -0.55], dx: 30, dy: 30 }
+  ];
+  const NS = 'http://www.w3.org/2000/svg';
+  LABELS.forEach(L => {
+    L.el = document.createElement('div'); L.el.className = 'tag';
+    if (L.c) L.el.style.setProperty('--c', L.c);
+    L.el.innerHTML = `${L.t}${L.b ? `<span class="bands">${L.b.map(c => `<i class="bd" style="background:${c}"></i>`).join('')}</span>` : ''}<small>${L.s}</small>`; ov.appendChild(L.el);
+    L.line = document.createElementNS(NS, 'line'); L.line.setAttribute('stroke', 'currentColor'); L.line.setAttribute('stroke-width', '1'); L.line.setAttribute('opacity', '.6');
+    L.dot = document.createElementNS(NS, 'circle'); L.dot.setAttribute('r', '3'); L.dot.setAttribute('fill', 'currentColor');
+    ovSvg.append(L.line, L.dot); L.v = W(...L.at);
+  });
+  ovSvg.style.color = 'var(--fg)';
+  const tmp = new THREE.Vector3();
+  function placeLabels(w, h) {
+    LABELS.forEach(L => {
+      tmp.copy(L.v).project(camera);
+      const off = tmp.z > 1 || Math.abs(tmp.x) > 1.2 || Math.abs(tmp.y) > 1.2;
+      L.el.hidden = off; L.line.style.display = L.dot.style.display = off ? 'none' : '';
+      if (off) return;
+      const x = (tmp.x + 1) / 2 * w, y = (1 - tmp.y) / 2 * h;
+      const bw = L.el.offsetWidth, bh = L.el.offsetHeight;
+      let lx = x + L.dx - (L.dx < 0 ? bw : 0), ly = y + L.dy - bh / 2;
+      lx = Math.max(4, Math.min(w - bw - 4, lx)); ly = Math.max(4, Math.min(h - bh - 4, ly));
+      L.el.style.transform = `translate(${lx.toFixed(1)}px, ${ly.toFixed(1)}px)`;
+      const ex = Math.max(lx, Math.min(lx + bw, x)), ey = Math.max(ly, Math.min(ly + bh, y));
+      L.line.setAttribute('x1', x); L.line.setAttribute('y1', y); L.line.setAttribute('x2', ex); L.line.setAttribute('y2', ey);
+      L.dot.setAttribute('cx', x); L.dot.setAttribute('cy', y);
+    });
+  }
+
+  /* ---------- theme ---------- */
+  function applyTheme() {
+    const stageCol = getComputedStyle(document.documentElement).getPropertyValue('--stage').trim() || '#e7ebee';
+    renderer.setClearColor(stageCol);
+    scene.fog = new THREE.Fog(stageCol, 90, 220);
+  }
+  applyTheme();
+  try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch (e) {}
+  new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  /* ---------- views ---------- */
+  const VIEWS = {
+    photo: { pos: [15.5, 6.3, 70], tgt: [15.5, 6, 0] },
+    iso:   { pos: [52, 60, 50], tgt: [16, 13, 0] },
+    front: { pos: [16, 78, 16], tgt: [16, 12, 0] },
+    end:   { pos: [-48, 7, 16], tgt: [12, 7, 0.5] },
+    low:   { pos: [34, 42, 5], tgt: [20, 13, 0.5] }
+  };
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let tween = null;
+  function goTo(name) {
+    const v = VIEWS[name];
+    document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === name)));
+    const p1 = W(...v.pos), t1 = W(...v.tgt);
+    if (reduce) { camera.position.copy(p1); controls.target.copy(t1); controls.update(); return; }
+    tween = { p0: camera.position.clone(), t0: controls.target.clone(), p1, t1, start: performance.now(), dur: 700 };
+  }
+  camera.position.copy(W(...VIEWS.iso.pos)); controls.target.copy(W(...VIEWS.iso.tgt)); controls.update();
+  document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => goTo(b.dataset.view)));
+  controls.addEventListener('start', () => { tween = null; document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', 'false')); });
+  const tLabels = document.getElementById('t-labels'), tSpin = document.getElementById('t-spin');
+  tLabels.addEventListener('click', () => { const on = tLabels.getAttribute('aria-pressed') !== 'true'; tLabels.setAttribute('aria-pressed', String(on)); stage.classList.toggle('nolabels', !on); });
+  tSpin.addEventListener('click', () => { const on = tSpin.getAttribute('aria-pressed') !== 'true'; tSpin.setAttribute('aria-pressed', String(on)); controls.autoRotate = on; });
+
+  /* ---------- size and loop ---------- */
+  let W0 = 0, H0 = 0;
+  function resize() {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    if (w === W0 && h === H0) return; W0 = w; H0 = h;
+    renderer.setSize(w, h, false); camera.aspect = w / h;
+    camera.fov = w < 600 ? 44 : 32; camera.updateProjectionMatrix();
+    ovSvg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  }
+  try { new ResizeObserver(resize).observe(stage); } catch (e) { window.addEventListener('resize', resize); }
+  resize();
+  const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  function frame(now) {
+    if (tween) {
+      const k = Math.min(1, (now - tween.start) / tween.dur), e = ease(k);
+      camera.position.lerpVectors(tween.p0, tween.p1, e); controls.target.lerpVectors(tween.t0, tween.t1, e);
+      if (k >= 1) tween = null;
+    }
+    controls.update();
+    renderer.render(scene, camera);
+    if (!stage.classList.contains('nolabels')) placeLabels(W0, H0);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
