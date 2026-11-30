@@ -7,6 +7,9 @@ reverse-engineering included, plus the methodology to redo it on your own unit.
 
 *Version française : [README.fr.md](README.fr.md)*
 
+*This fork adds a [step-by-step walkthrough](#walkthrough) and a breadboard layout for the
+38-pin ESP32-DevKitC. The French README still has the original quick start.*
+
 > **Tested on:** Lennox MWMB012S4 / MPB012S4S (Midea OEM, 2014/2017 boards)
 >
 > **Likely compatible:** other Midea-built wall-mounted units — Carrier, Pioneer,
@@ -49,22 +52,141 @@ and both directions on a single tap point.
 
 Full spec with real captured frames: [docs/protocol.md](docs/protocol.md).
 
-## Quick start
+## Walkthrough
 
-1. Read [docs/wiring.md](docs/wiring.md) — including the safety section.
-2. Parts: ESP32 DevKit v1 · 10 kΩ resistor · 220 Ω resistor · JST PH 2.0 5-pin
-   extension cable (~15 $ total).
-3. Tap the display-board link through the extension — three wires:
-   `REC —10 kΩ→ GPIO16`, `REC —220 Ω→ GPIO17`, `GND → GND`. Nothing is cut.
+Eight steps, from a bare breadboard to control from Home Assistant. Steps 1–4 happen
+on the bench; the indoor unit stays closed until step 5.
 
-   ![Wiring diagram](docs/images/wiring.svg)
+### Step 1 — Wire the ESP32 and the breadboard
 
-4. `cp esphome/secrets.yaml.example esphome/secrets.yaml` and fill it in.
-5. Adjust the `substitutions:` block of
-   [esphome/heat-pump.yaml](esphome/heat-pump.yaml) (device name, room-temperature
-   entity), then `esphome run esphome/heat-pump.yaml`.
-6. Walk the [post-install checklist](docs/wiring.md#post-install-verification) —
-   starting with the finger test.
+Three connections, two resistors. Both resistors leave from the same point, the REC
+column:
+
+| From | Through | To |
+|---|---|---|
+| REC column (CN301 pin 2, later) | **10 kΩ** (brown · black · orange · gold) | GPIO16 |
+| REC column | **220 Ω** (red · red · brown · gold) | GPIO17 |
+| ESP32 GND | jumper | − rail (CN301 pin 5, later) |
+
+![Breadboard layout, 38-pin ESP32-DevKitC](docs/images/breadboard-devkitc-38pin.png)
+
+**Rotatable 3D model:** [docs/3d/breadboard-devkitc-38pin.html](docs/3d/breadboard-devkitc-38pin.html).
+GitHub shows that file as source, so clone or download the repo and open it in a
+browser (it loads three.js from jsDelivr, so it needs an internet connection). Drag to
+rotate, scroll to zoom, and use the preset views and label toggle.
+
+Hole positions for the **38-pin ESP32-DevKitC** drawn above (half-size breadboard,
+columns 1–30, the board's pins in rows a and i across columns 30–12):
+
+| Part | Holes |
+|---|---|
+| 10 kΩ | `4g` → `8g` |
+| 220 Ω | `4f` → `4c`, across the centre gap |
+| Jumper, GPIO16 | `8i` → `23j` (IO16) |
+| Jumper, GPIO17 | `4b` → `22j` (IO17) |
+| Jumper, GND | `12j` → − rail |
+| REC tap (step 6) | `4j` |
+
+On a **30-pin DevKit v1** the pins are labelled D16 and D17 instead; see the schematic
+in [docs/wiring.md](docs/wiring.md#schematic). Either way the GPIO numbers are the same,
+so no config change is needed. Never use RX0/TX0: that is the USB programming port.
+
+Leave the REC column empty for now. The extension cable comes in at step 6.
+
+### Step 2 — Install ESPHome and connect the ESP32 to your computer
+
+1. Install ESPHome: `pipx install esphome` (or `pip install esphome` in a virtual
+   environment, or `brew install esphome` on macOS). Check with `esphome version`;
+   this project was tested on 2026.6.2.
+2. Plug the ESP32 in with a **data** USB cable. Many micro-USB cables carry power only.
+3. Find the port. List ports before and after plugging in:
+   - macOS: `ls /dev/cu.*` — a CP2102 board shows `/dev/cu.usbserial-…` or
+     `/dev/cu.SLAB_USBtoUART`; a CH340 board shows `/dev/cu.wchusbserial…`
+   - Linux: `/dev/ttyUSB0`
+   - Windows: a new `COM` port in Device Manager
+
+   No new port: try another cable before anything else.
+
+### Step 3 — Fill in your secrets
+
+```sh
+cp esphome/secrets.yaml.example esphome/secrets.yaml
+openssl rand -base64 32        # paste the output as api_encryption_key
+```
+
+Add your Wi-Fi name and password and an OTA password. `secrets.yaml` is git-ignored;
+keep it that way and never paste it into an issue.
+
+### Step 4 — Flash a bench config and check the read path
+
+```sh
+esphome run esphome/02-raw-dump.yaml      # pick the USB port when asked
+```
+
+This config keeps logging on the USB port, so the logs scroll in the same terminal.
+Expected: the boot log, then Wi-Fi connected.
+
+**Finger test on the bench:** touch the REC column (`4f`–`4j` in the layout above).
+Raw durations must appear in the log. Nothing appears → check the 10 kΩ leg and the
+GPIO16 jumper before going further. This is the same test as
+[troubleshooting](docs/troubleshooting.md#before-anything-else-the-finger-test), done
+while everything is still in reach.
+
+*Optional, with Home Assistant — check the send path too.* Flash
+[esphome/04-protocol-lab.yaml](esphome/04-protocol-lab.yaml), add a **temporary**
+10 kΩ from the REC column to 3V3 (on the bench nothing else holds the line high),
+then call the `transmit_frame` action. Your own frame comes back decoded in the log.
+**Remove that pull-up before step 6:** the unit pulls its line up to 5 V, and a second
+pull-up to 3V3 would push current into the ESP32's 3.3 V supply.
+
+Note: [esphome/heat-pump.yaml](esphome/heat-pump.yaml) turns serial logging off
+(`baud_rate: 0`). Once it is flashed, a silent USB monitor is normal; read logs over
+Wi-Fi with `esphome logs esphome/heat-pump.yaml`.
+
+### Step 5 — Open the unit and find a live line
+
+**Breaker off** before opening anything (see [Safety first](docs/wiring.md#safety-first)).
+
+1. Photograph the display board, CN301 and every silkscreen label
+   ([methodology step 1](docs/methodology.md#step-1--inventory-the-candidate-connectors)).
+2. Measure before believing anything: the
+   [ten-minute test](docs/finding-the-bus.md#the-ten-minute-test) and
+   [pin identification](docs/finding-the-bus.md#identifying-the-pins-on-the-inter-board-link).
+   You are looking for two pins near 5 V, one ground, and a line that idles near 5 V
+   and dips when you press the remote.
+3. Measure the connector pitch (first pin to last on 5 pins: ~8 mm = JST PH 2.0,
+   ~10 mm = XH 2.54) and get the matching 5-pin male-female extension.
+
+### Step 6 — Install the tap
+
+Follow the [install procedure](docs/wiring.md#install-procedure): breaker off, plug
+the extension into CN301, plug the original cable into the extension, then tap
+**wire 2 (REC)** into the REC column (`4j`) and **wire 5 (GND)** onto the − rail.
+Nothing is cut; wires 1, 3 and 4 pass straight through.
+
+### Step 7 — Verify in place
+
+Restore the breaker and walk the
+[post-install verification](docs/wiring.md#post-install-verification) in order:
+
+1. **Press the remote first.** If the unit stops responding, disconnect the probe at
+   once: the line is loaded too hard.
+2. ESP32 visible, logs reachable.
+3. Finger test on the REC tap wire.
+4. Decoded frames when you press the remote; the frame changes with the setpoint.
+
+### Step 8 — Switch to the production config
+
+Adjust the `substitutions:` block of [esphome/heat-pump.yaml](esphome/heat-pump.yaml)
+(device name, room-temperature entity), then:
+
+```sh
+esphome run esphome/heat-pump.yaml        # over Wi-Fi (OTA) once step 4 has flashed the board
+```
+
+Adopt the device in Home Assistant. If your unit's frames don't decode, the
+[discovery toolkit](#if-your-unit-differs) and [methodology](docs/methodology.md)
+take over from here.
 
 You get a `climate` entity (mode, setpoint, fan), toggle buttons (swing, turbo, display
 LED, louver, quiet), and diagnostic sensors (last decoded frame, last command, Follow Me
